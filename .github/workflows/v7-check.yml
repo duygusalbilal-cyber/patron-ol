@@ -1,0 +1,43 @@
+name: V7 browser check
+on:
+  push:
+    branches: [v7-art]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-save playwright
+      - run: npx playwright install --with-deps chromium
+      - run: python3 -m http.server 8080 > /tmp/patron-server.log 2>&1 &
+      - name: Browser smoke test
+        run: |
+          node --input-type=module <<'JS'
+          import { chromium } from 'playwright';
+          const browser = await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+          let failed=false;
+          for (const [name,width,height] of [['desktop',1280,800],['mobile',390,844]]) {
+            const page=await browser.newPage({viewport:{width,height},isMobile:name==='mobile',hasTouch:name==='mobile'});
+            page.on('pageerror',e=>{console.error(e);failed=true});
+            page.on('response',r=>{if(r.url().includes('.glb')&&!r.ok()){console.error(r.status(),r.url());failed=true}});
+            page.on('requestfailed',r=>{if(r.url().includes('.glb')){console.error(r.url(),r.failure());failed=true}});
+            await page.goto('http://localhost:8080/',{waitUntil:'domcontentloaded'});
+            await page.locator('canvas').waitFor({timeout:30000});
+            await page.waitForTimeout(15000);
+            await page.screenshot({path:name+'.png'});
+            await page.close();
+          }
+          await browser.close();
+          if(failed)process.exitCode=1;
+          JS
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: v7-screenshots
+          path: '*.png'
