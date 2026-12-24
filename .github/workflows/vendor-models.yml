@@ -1,0 +1,39 @@
+name: Vendor game models
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  vendor:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download and validate GLB assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          fetch() {
+            local root="$1" path="$2" dest="$3"
+            mkdir -p "$(dirname "$dest")"
+            curl --fail --location --retry 5 --retry-all-errors --connect-timeout 20 "$root/$path" -o "$dest"
+            python -c 'import sys; assert open(sys.argv[1],"rb").read(4)==b"glTF"' "$dest"
+          }
+          q=https://raw.githubusercontent.com/trebeljahr/quaternius-showcase/main
+          for n in 2Story_Columns_Mat 2Story_Stairs_Mat 4Story_Center_Mat 1Story_Sign_Mat 3Story_Balcony_Mat 2Story_Wide_2Doors_Mat 2Story_GableRoof_Mat 2Story_Sidehouse_Mat; do
+            p=public/glb/buildings_pack_3/$n.glb
+            fetch "$q" "$p" "assets/quaternius/$p"
+          done
+          for p in modular_men/Suit nature_pack/CommonTree_1 nature_pack/BirchTree_2 nature_pack/PineTree_3 street_pack/TrafficLight street_pack/Streetlight_Single street_pack/Sign_Stop; do
+            fetch "$q" "public/glb/$p.glb" "assets/quaternius/public/glb/$p.glb"
+          done
+          k=https://raw.githubusercontent.com/Papyszoo/CC0-Public-Domain-Models/main/packs/kenney-car-kit/models
+          for n in sedan suv_luxury taxi delivery; do
+            fetch "$k" "$n/$n.glb" "assets/cars/$n/$n.glb"
+          done
+      - name: Save assets
+        run: |
+          git config user.name github-actions
+          git config user.email github-actions@users.noreply.github.com
+          git add assets
+          git diff --cached --quiet || git commit -m "Vendor validated game GLB assets"
+          git push origin HEAD:v7-art
