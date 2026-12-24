@@ -30,6 +30,17 @@ jobs:
             await page.goto('http://localhost:8080/',{waitUntil:'domcontentloaded'});
             await page.locator('canvas').waitFor({timeout:30000});
             await page.waitForTimeout(15000);
+            await page.locator('#missions').click();
+            await page.locator('#missionPanel').waitFor({state:'visible'});
+            const daily=page.locator('#daily');
+            await daily.click();
+            if(!(await daily.isDisabled()))throw Error('Daily reward repeat not blocked');
+            await page.locator('#missionClose').click();
+            await page.reload({waitUntil:'domcontentloaded'});
+            await page.locator('#missions').click();
+            if(!(await page.locator('#daily').isDisabled()))throw Error('Daily reward not persisted');
+            await page.locator('#missionClose').click();
+            await page.waitForTimeout(15000);
             await page.screenshot({path:name+'.png'});
             await page.close();
           }
@@ -39,5 +50,5 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: v7-screenshots
+          name: v9-screenshots
           path: '*.png'
