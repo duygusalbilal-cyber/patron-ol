@@ -1,6 +1,6 @@
 // 12 özel bina. Her biri kademeyle (0-4) büyür: 10, 25, 50 ve 100. seviyede yeni kat, süs ve ışık kazanır.
 // Kamera +x/+z yönünden baktığı için tabelalar ve vitrinler o iki yüzdedir.
-import { Builder } from './build.js';
+import { Builder } from './build.js?v=21';
 
 const GRASS = 0x86c25a, PAVE = 0xe3d9c6, PAVE2 = 0xcdbfa8, GOLD = 0xf2bb3f;
 const sign = (text, w, h, x, y, z, o = {}) => ({ text, w, h, x, y, z, axis: 'z', bg: '#1d3557', fg: '#fff', ...o });
@@ -217,9 +217,5 @@ const cone4 = () => _c ??= new T.ConeGeometry(1, 1, 4);
 const disc = () => _d ??= new T.CylinderGeometry(1, 1, 1, 24);
 const tri = () => { if (_t) return _t; const s = new T.Shape([new T.Vector2(-.5, 0), new T.Vector2(.5, 0), new T.Vector2(0, 1)]); return _t = new T.ExtrudeGeometry(s, { depth: 1, bevelEnabled: false }); };
 const starG = () => { if (_s) return _s; const p = []; for (let i = 0; i < 10; i++) { const r = i % 2 ? .45 : 1, a = Math.PI / 2 + i * Math.PI / 5; p.push(new T.Vector2(Math.cos(a) * r, Math.sin(a) * r)); } return _s = new T.ExtrudeGeometry(new T.Shape(p), { depth: .6, bevelEnabled: false }); };
-export function palm(b, x, z, s = 1, y = .1) {
-  for (let i = 0; i < 5; i++) b.cyl(.1 * s, .13 * s, .55 * s, i % 2 ? 0x9b7448 : 0xa98254, x + i * i * .012, y + i * .5 * s, z, 7);
-  for (let k = 0; k < 7; k++) { const a = k * .9; b.put(b0, k % 2 ? 0x4c9a45 : 0x66b552, x + .2 + Math.cos(a) * .55 * s, y + 2.6 * s, z + Math.sin(a) * .55 * s, 1.15 * s, .06, .3 * s, -a, 0, -.38); }
-  b.ball(.13 * s, 0x8a5a34, x + .2, y + 2.45 * s, z);
-}
+export function palm(b, x, z, s = 1, y = .1) { b.plant(5, x, y, z, s); }
 export function makeBuilding(kind, tier) { const b = new Builder(kind.length * 31 + tier); const signs = F[kind](b, tier) || []; return { ...b.finish(), signs }; }

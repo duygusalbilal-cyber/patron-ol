@@ -1,7 +1,7 @@
 // Oyun akışı: motor (C++) ↔ şehir (three.js) ↔ arayüz
-import { loadEngine } from './engine.js';
-import { BIZ, LOTS, LOT_IS, LOT_UNI, RES, MISSIONS, fmt, tl, dur, tierOf } from './data.js';
-import { play, unlock, setSound } from './sound.js';
+import { loadEngine } from './engine.js?v=21';
+import { BIZ, LOTS, LOT_IS, LOT_UNI, RES, MISSIONS, fmt, tl, dur, tierOf } from './data.js?v=21';
+import { play, unlock, setSound } from './sound.js?v=21';
 
 const $ = id => document.getElementById(id), el = (h) => { const t = document.createElement('template'); t.innerHTML = h.trim(); return t.content.firstChild; };
 const today = (d = 0) => new Date(Date.now() - d * 864e5).toLocaleDateString('en-CA');
@@ -73,7 +73,7 @@ const V = {
     const s = x.star_gain(), seg = (a, k, o) => `<div class="mode">${o.map(([v, t]) => `<button data-a="${a}" data-m="${v}" class="${String(k) === String(v) ? 'on' : ''}">${t}</button>`).join('')}</div>`;
     return `<div class="hd"><h2>🌍 Şehrim</h2>${X}</div><div class="card"><div class="stats" style="margin-top:0"><div><small>Toplam seviye</small><b>${g.totalLv()}</b></div><div><small>Bu şehirde</small><b>${tl(g.S[2])}</b></div><div><small>Yıldız</small><b>⭐ ${fmt(g.S[6])}</b></div></div>
       <h3>Yeni şehre yatırım yap</h3><p>${s ? `Şehri devret, ${fmt(s)} yıldız kazan. İşletmeler, müdürler ve araştırmalar sıfırlanır; her yıldız geliri kalıcı olarak %5 artırır.` : `Bu şehirde ${tl(1e11)} kazanınca açılır. Her yıldız geliri kalıcı olarak %5 artırır.`}</p><button class="btn wide gold" data-a="prestige" ${s ? '' : 'disabled'}>${s ? `Devret: +${fmt(s)} ⭐` : 'Henüz hazır değil'}</button></div>
-      <div class="card"><div class="opt"><span>Gökyüzü</span>${seg('sky', g.meta.sky, [['auto', 'Otomatik'], ['gunduz', 'Gündüz'], ['gece', 'Gece']])}</div><div class="opt"><span>Ses</span>${seg('sound', g.meta.sound, [['true', 'Açık'], ['false', 'Kapalı']])}</div><div class="opt"><span>Kamera</span><button class="btn dark" data-a="over">Şehri göster</button></div><div class="opt"><span>Oyunu baştan başlat</span><button class="btn dark" data-a="wipe">Sıfırla</button></div></div>`;
+      <div class="card"><div class="opt"><span>Gökyüzü</span>${seg('sky', g.meta.sky, [['auto', 'Otomatik'], ['gunduz', 'Gündüz'], ['gece', 'Gece']])}</div><div class="opt"><span>Görüntü</span>${seg('gfx', g.meta.gfx || 'auto', [['ultra', 'Ultra HD'], ['auto', 'Otomatik'], ['dusuk', 'Hafif']])}</div><div class="opt"><span>Ses</span>${seg('sound', g.meta.sound, [['true', 'Açık'], ['false', 'Kapalı']])}</div><div class="opt"><span>Kamera</span><button class="btn dark" data-a="over">Şehri göster</button></div><div class="opt"><span>Oyunu baştan başlat</span><button class="btn dark" data-a="wipe">Sıfırla</button></div></div>`;
   },
 };
 let lastHTML = '';
@@ -88,13 +88,15 @@ const ACT = {
   mode: d => { mode = isNaN(d.m) ? d.m : +d.m; draw(true); },
   res: d => { if (x.research(+d.i)) { play('star'); syncCity(true); g.save(); } else play('no'); draw(true); },
   sky: d => { g.meta.sky = d.m; if (world) world.mode = d.m; g.save(); draw(true); }, sound: d => { g.meta.sound = d.m === 'true'; setSound(g.meta.sound); g.save(); draw(true); play('tap'); },
+  gfx: d => { g.meta.gfx = d.m; world?.setQuality(d.m); g.save(); draw(true); },
+  cine: () => { if (!world) return; const on = !world.cine; world.cinema(on); document.body.classList.toggle('cine', on); if (on) { open(null); toast('Çıkmak için ekrana dokun'); } },
   over: () => { world?.overview(); open(null); },
   prestige: () => modal(`<div class="e">🌍</div><h2>Şehri devrediyorsun</h2><p>İşletmeler, müdürler ve araştırmalar sıfırlanır. ${fmt(x.star_gain())} yıldız kalıcı olarak senin olur.</p>`, [['Devret', () => { if (x.prestige()) { play('star'); for (const t of world?.towers || []) t.g.visible = false; syncCity(true); g.save(); open(null); world?.overview(); toast('Yeni şehrine hoş geldin, patron!', true); } }, 'gold'], ['Vazgeç', null, 'dark']]),
   wipe: () => modal('<div class="e">⚠️</div><h2>Bütün ilerleme silinsin mi?</h2><p>Para, işletmeler ve yıldızlar geri gelmez.</p>', [['Vazgeç', null], ['Sil ve baştan başla', () => { g.wipe(); g.save(); location.reload(); }, 'dark']]),
 };
 $('sheet').addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b && !b.disabled) ACT[b.dataset.a](b.dataset); });
 $('bar').addEventListener('click', e => { const b = e.target.closest('[data-tab]'); if (b) { play('tap'); open(tab === b.dataset.tab ? null : b.dataset.tab); } });
-$('work').addEventListener('click', work); $('mission').onclick = mission; $('lvl').onclick = () => open('city');
+$('work').addEventListener('click', work); $('mission').onclick = mission; $('lvl').onclick = () => open('city'); $('cine').onclick = () => ACT.cine();
 
 // ---------- etiketler ----------
 const tags = LOTS.map((l, i) => { const e = el('<div class="tag"><div><button class="coin" hidden>₺</button><span class="up" hidden>↑</span><span class="chip"><span></span><u></u></span></div></div>'); const q = { e, coin: e.querySelector('.coin'), up: e.querySelector('.up'), t: e.querySelector('.chip span'), u: e.querySelector('u'), last: '' }; q.coin.setAttribute('aria-label', l.name + ' gelirini topla'); q.coin.onclick = () => collect(i); $('tags').append(e); return q; });
@@ -137,8 +139,8 @@ addEventListener('pagehide', () => g?.save());
   try { g = await loadEngine(); x = g.x; } catch (e) { console.error(e); $('loadT').textContent = 'Oyun motoru yüklenemedi. Bağlantını kontrol edip sayfayı yenile.'; return; }
   setSound(g.meta.sound);
   try {
-    const { World } = await import('./world.js'); const w = new World($('view'), LOTS, k => { $('loadB').style.width = k * 100 + '%'; }); await w.load(); world = w; w.mode = g.meta.sky;
-    w.handlers.lot = pick; w.handlers.balloon = gift; w.handlers.empty = () => open(null); syncCity(false); w.update(.016);
+    const { World } = await import('./world.js?v=21'); const w = new World($('view'), LOTS, k => { $('loadB').style.width = k * 100 + '%'; }); await w.load(); world = w; w.mode = g.meta.sky;
+    w.handlers.lot = pick; w.handlers.balloon = gift; w.handlers.empty = () => open(null); w.handlers.cine = () => ACT.cine(); if (g.meta.gfx) w.setQuality(g.meta.gfx); syncCity(false); w.update(.016);
   } catch (e) { console.error(e); world = null; $('tags').hidden = true; toast('3B şehir bu cihazda açılamadı; oyunu listeden oynayabilirsin.'); }
   window.__game = { g, world, syncCity, open, pick }; // tarayıcı sınamaları için
   $('load').classList.add('off'); setTimeout(() => $('load').remove(), 600); requestAnimationFrame(frame); hud();

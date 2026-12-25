@@ -1,6 +1,6 @@
 // Geometri atölyesi: parçaları tek bir renkli geometride birleştirir (bina başına 2 çizim çağrısı).
 import * as T from 'three';
-import { mergeGeometries } from './vendor-utils.js';
+import { mergeGeometries } from './vendor-utils.js?v=21';
 
 const geoCache = new Map();
 const memo = (k, f) => { if (!geoCache.has(k)) geoCache.set(k, f()); return geoCache.get(k); };
@@ -32,8 +32,11 @@ export function slab(w, d, h, r = 1, bevel = .08) {
   });
 }
 
+// renk -> yüzey dokusu (nature.js): 1 asfalt 2 taş 3 çim 4 kum 5 kiremit 6 tuğla
+const SURF = {}; for (const [s, l] of [[1, [0x565c66, 0x515b69]], [2, [0xc9ccd0, 0xd2d3d4, 0xe3d9c6, 0xcdbfa8, 0xead9c0, 0xd9c09c, 0xe6d3b8, 0xcfae85, 0xd5dbe0, 0xbfc8d0, 0xb9bfc4, 0xa7aeb5, 0xf0e4cf, 0xe2cfae, 0xe9e6df, 0xd8d3c8, 0xdfe3ea, 0xc9d0da, 0xd6dde6, 0xb7c2cf, 0xe8dcc6, 0xd6c5a5, 0xdad5c8, 0xe8d6b0, 0xf0d9b5]], [3, [0x86c25a, 0x8fc863, 0x7fc455, 0x9acb6b, 0x8bc65c, 0x9ccc65, 0x8cc765]], [4, [0xf3dfae, 0xc9a26d, 0xe9d6a4]], [5, [0xc65b3d, 0x8d3f2b, 0x4d6b7c, 0x4f8f7b]], [6, [0xb8604a, 0xd98e5f, 0xc46a43, 0xc97b5a, 0xb84a4a, 0x9c2f3b, 0xa65a3d]]]) for (const c of l) SURF[c] = s;
+
 export class Builder {
-  constructor(seed = 1) { this.solid = []; this.glass = []; this.seed = seed * 7919 + 13; this.off = [0, 0, 0]; }
+  constructor(seed = 1) { this.solid = []; this.glass = []; this.seed = seed * 7919 + 13; this.off = [0, 0, 0]; this.plants = []; }
   rnd() { this.seed = (this.seed * 16807) % 2147483647; return this.seed / 2147483647; }
   at(x, y, z) { this.off = [x, y, z]; return this; }
   put(geo, color, x, y, z, sx, sy, sz, ry = 0, rx = 0, rz = 0, lit = -1) {
@@ -42,7 +45,7 @@ export class Builder {
     this.raw(geo, M, color, lit);
     return this;
   }
-  raw(geo, matrix, color, lit = -1) {
+  raw(geo, matrix, color, lit = -1, surf = SURF[color] || 0) {
     const g = new T.BufferGeometry();
     g.setAttribute('position', geo.attributes.position.clone());
     g.setAttribute('normal', geo.attributes.normal.clone());
@@ -52,7 +55,7 @@ export class Builder {
     C.set(color);
     for (let i = 0; i < n; i++) { col[i * 3] = C.r; col[i * 3 + 1] = C.g; col[i * 3 + 2] = C.b; }
     g.setAttribute('color', new T.BufferAttribute(col, 3));
-    if (lit >= 0) { g.setAttribute('aLit', new T.BufferAttribute(new Float32Array(n).fill(lit), 1)); this.glass.push(g); } else this.solid.push(g);
+    if (lit >= 0) { g.setAttribute('aLit', new T.BufferAttribute(new Float32Array(n).fill(lit), 1)); this.glass.push(g); } else { g.setAttribute('aSurf', new T.BufferAttribute(new Float32Array(n).fill(surf), 1)); this.solid.push(g); }
   }
   // y: parçanın TABANI
   box(w, h, d, c, x = 0, y = 0, z = 0, ry = 0) { return this.put(BOX, c, x, y + h / 2, z, w, h, d, ry); }
@@ -105,16 +108,12 @@ export class Builder {
     return this;
   }
   ac(x, y, z, s = 1) { return this.box(.8 * s, .45 * s, .6 * s, 0xd5dade, x, y, z).cyl(.2 * s, .2 * s, .06, 0x5c6770, x, y + .45 * s, z, 10); }
-  tree(x, y, z, s = 1, kind = 0) {
-    const g = [[0x4f9a3d, 0x6bb84a, 0x86cb57], [0x3d8b46, 0x57a552, 0x73ba5e], [0xe0913a, 0xeeb04a, 0xf6c765], [0xf08fb0, 0xf7aec5, 0xfcc9d8]][kind % 4];
-    if (kind === 4) { this.cyl(.09 * s, .13 * s, .5 * s, 0x7a5636, x, y, z, 6); for (let k = 0; k < 3; k++) this.put(memo('cone', () => new T.ConeGeometry(1, 1, 8)), [0x2f7a4c, 0x3a8d57, 0x4aa267][k], x, y + (.75 + k * .55) * s, z, (.85 - k * .2) * s, .95 * s, (.85 - k * .2) * s, k); return this; }
-    this.cyl(.08 * s, .13 * s, .85 * s, 0x7d5a3a, x, y, z, 6);
-    this.ball(.62 * s, g[0], x, y + 1.15 * s, z, .9).ball(.46 * s, g[1], x + .26 * s, y + 1.45 * s, z + .16 * s).ball(.36 * s, g[2], x - .16 * s, y + 1.68 * s, z + .12 * s);
-    return this;
-  }
+  // bitkiler geometriye girmez; nature.js'teki Forest hepsini türüne göre toplu çizer
+  plant(kind, x, y, z, s) { const o = this.off; this.plants.push({ kind, x: x + o[0], y: y + o[1], z: z + o[2], s }); return this; }
+  tree(x, y, z, s = 1, kind = 0) { return this.plant(kind % 5, x, y, z, s * 1.08); }
   bush(x, y, z, s = 1, flower = 0) {
-    this.ball(.3 * s, 0x4c9640, x, y + .16 * s, z, .8).ball(.22 * s, 0x69b34d, x + .22 * s, y + .14 * s, z + .08, .8);
-    if (flower) for (let k = 0; k < 4; k++) this.ball(.065, flower, x + Math.cos(k * 1.7) * .24 * s, y + (.28 + .05 * (k % 2)) * s, z + Math.sin(k * 1.7) * .2 * s, 1, 0);
+    this.plant(6, x, y, z, s * 1.15);
+    if (flower) for (let k = 0; k < 7; k++) this.ball(.05 * s, flower, x + Math.cos(k * 2.4) * (.12 + k * .028) * s, y + (.36 - k * .022) * s, z + Math.sin(k * 2.4) * (.12 + k * .028) * s, 1, 1);
     return this;
   }
   lamp(x, y, z, h = 2.3) { return this.cyl(.05, .08, h, 0x3b4654, x, y, z, 7).cyl(.13, .16, .15, 0x3b4654, x, y, z, 8).cyl(.2, .1, .1, 0x3b4654, x, y + h, z, 8).glow(.15, 0xfff0c4, x, y + h - .03, z); }
@@ -127,6 +126,6 @@ export class Builder {
     };
     const solid = this.solid.length ? shade(mergeGeometries(this.solid)) : null, glass = this.glass.length ? mergeGeometries(this.glass) : null;
     this.solid = []; this.glass = [];
-    return { solid, glass };
+    return { solid, glass, plants: this.plants };
   }
 }

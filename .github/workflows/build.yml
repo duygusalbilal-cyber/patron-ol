@@ -21,7 +21,9 @@ jobs:
         run: g++ -std=c++17 -O1 engine/test.cpp -o /tmp/t && /tmp/t
       - name: Compile economy
         run: clang++ --target=wasm32 -std=c++17 -O2 -nostdlib -ffreestanding -fvisibility=hidden -Wl,--no-entry -Wl,--export-dynamic -o economy.wasm engine/economy.cpp
-      - run: mkdir public && cp -r index.html economy.wasm manifest.webmanifest css js vendor icons assets public/
+      - name: Compile textures
+        run: clang++ --target=wasm32 -std=c++17 -O3 -nostdlib -ffreestanding -fvisibility=hidden -Wl,--no-entry -Wl,--export-dynamic -o textures.wasm engine/textures.cpp
+      - run: mkdir public && cp -r index.html economy.wasm textures.wasm manifest.webmanifest css js vendor icons assets public/
       - uses: actions/upload-pages-artifact@v3
         with:
           path: public

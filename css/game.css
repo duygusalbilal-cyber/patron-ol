@@ -88,3 +88,5 @@ button:focus-visible{outline:3px solid #58b6ff;outline-offset:2px}
 @media(min-width:760px){#sheet{left:auto;right:16px;bottom:96px;width:410px;border-radius:22px;max-height:calc(100dvh - 210px);padding-bottom:14px;transform:translateX(115%)}#bar{left:50%;right:auto;width:560px;translate:-50% 0;border-radius:20px 20px 0 0}}
 @media(max-height:520px){#mission{display:none}#sheet{max-height:80dvh}}
 @media(prefers-reduced-motion:reduce){.tag .coin,.gift,#mission.done{animation:none}#sheet{transition:none}}
+#cine{pointer-events:auto;order:3;position:absolute;right:4px;top:62px;width:44px;height:44px;border-radius:50%;background:var(--navy);font-size:20px;box-shadow:0 3px 0 #0a1827}
+.cine #hud,.cine #mission,.cine #bar,.cine #tags{opacity:0;pointer-events:none}.cine #hud *,.cine #bar *,.cine #tags *{pointer-events:none!important}

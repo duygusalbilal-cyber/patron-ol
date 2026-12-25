@@ -1,9 +1,10 @@
 // 3B şehir: zemin, trafik, yayalar, deniz, gece-gündüz, kamera ve efektler.
 import * as T from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { Builder } from './build.js';
-import { makeBuilding, palm } from './buildings.js';
-import { mergeGeometries } from './vendor-utils.js';
+import { Builder } from './build.js?v=21';
+import { makeBuilding, palm } from './buildings.js?v=21';
+import { mergeGeometries } from './vendor-utils.js?v=21';
+import { U, loadTextures, detailMaterial, Forest, Grass, makeSky, makeSea, Clouds, Billows, Gulls, islands } from './nature.js?v=21';
 
 const PITCH = 12.6, COLS = 5, ROWS = 6, HALF_ROAD = 1.3;
 const bx = c => (c - 2) * PITCH, bz = r => (r - 2.5) * PITCH;
@@ -21,17 +22,17 @@ const RING = [
 export class World {
   constructor(canvas, lots, onProgress = () => {}) {
     this.canvas = canvas; this.lots = lots; this.progress = onProgress;
-    this.time = 0; this.dayT = .1; this.mode = 'auto'; this.night = 0; this.uNight = { value: 0 }; this.uTime = { value: 0 };
+    this.time = 0; this.dayT = .1; this.mode = 'auto'; this.night = 0; this.uNight = U.uNight; this.quality = 'auto';
     this.lotObj = lots.map(() => ({ group: new T.Group(), h: 3, anim: 1, kind: '', tier: -1 }));
-    this.handlers = { lot() {}, balloon() {}, empty() {} };
+    this.handlers = { lot() {}, balloon() {}, empty() {}, cine() {} };
     const r = this.renderer = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-    r.outputColorSpace = T.SRGBColorSpace; r.toneMapping = T.ACESFilmicToneMapping; r.toneMappingExposure = 1.12;
+    r.outputColorSpace = T.SRGBColorSpace; r.toneMapping = T.ACESFilmicToneMapping; r.toneMappingExposure = 1.02;
     r.shadowMap.enabled = true; r.shadowMap.type = T.PCFSoftShadowMap; r.shadowMap.autoUpdate = false;
-    this.dpr = Math.min(devicePixelRatio || 1, 2);
-    this.scene = new T.Scene(); this.scene.background = new T.Color(0x9fdcf5); this.scene.fog = new T.Fog(0x9fdcf5, 130, 330);
+    this.setQuality('auto');
+    this.scene = new T.Scene(); this.scene.fog = new T.Fog(0xcfe6f2, 130, 900); this.scene.add(this.sky = makeSky());
     this.camera = new T.PerspectiveCamera(26, 1, 1, 700);
-    this.cam = { x: 0, z: 2, dist: 92, az: Math.PI / 4, tx: 0, tz: 2, tdist: 92, taz: Math.PI / 4, vx: 0, vz: 0 };
-    this.#lights(); this.#materials(); this.#input();
+    this.cam = { x: 0, z: 2, dist: 92, az: Math.PI / 4, tx: 0, tz: 2, tdist: 92, taz: Math.PI / 4, tilt: 0, ttilt: 0, vx: 0, vz: 0 };
+    this.#input();
     this.resize(); addEventListener('resize', () => this.resize());
   }
 
@@ -41,29 +42,31 @@ export class World {
     const keys = Object.keys(files), out = {}; let n = 0;
     await Promise.all(keys.map(async k => { try { out[k] = (await L.loadAsync(files[k])).scene; } catch (e) { console.warn('model yüklenemedi', k, e); } this.progress(++n / (keys.length + 3)); }));
     this.models = out;
+    await loadTextures(k => this.progress((n + k) / (n + 3)));
+    this.#lights(); this.#materials(); this.forest = new Forest(this.scene);
     const step = () => new Promise(r => setTimeout(r));
     this.#sea(); this.#city(); this.progress((n + 1) / (n + 3)); await step();
     this.#traffic(); this.#people(); this.#effects(); this.progress((n + 2) / (n + 3)); await step();
     this.lots.forEach((l, i) => { const g = this.lotObj[i].group; g.position.set(bx(l.c), .1, bz(l.r)); this.scene.add(g); });
-    this.shadowDirty = true; this.progress(1);
+    this.forest.rebuild(); this.shadowDirty = true; this.progress(1);
   }
 
   #lights() {
     const s = this.scene;
-    this.hemi = new T.HemisphereLight(0xdff3ff, 0xa9b27a, 1.15); s.add(this.hemi);
-    const sun = this.sun = new T.DirectionalLight(0xfff0d2, 3); sun.position.set(-34, 62, 40); sun.castShadow = true;
-    Object.assign(sun.shadow.camera, { left: -50, right: 50, top: 52, bottom: -52, near: 5, far: 170 });
-    sun.shadow.mapSize.set(2048, 2048); sun.shadow.normalBias = .07; sun.shadow.bias = -.0004; s.add(sun, sun.target);
+    this.hemi = new T.HemisphereLight(0xcfe4ff, 0x8d8a62, .8); s.add(this.hemi);
+    const sun = this.sun = new T.DirectionalLight(0xffedcf, 3.7); sun.position.copy(U.uSun.value).multiplyScalar(82); sun.castShadow = true;
+    Object.assign(sun.shadow.camera, { left: -52, right: 52, top: 50, bottom: -50, near: 5, far: 190 });
+    const sm = (devicePixelRatio || 1) >= 3 ? 4096 : 2048; sun.shadow.mapSize.set(sm, sm); sun.shadow.normalBias = .045; sun.shadow.bias = -.0004; s.add(sun, sun.target);
     // yansımalar için küçük gökyüzü
     const es = new T.Scene(), g = new T.SphereGeometry(10, 24, 12), c = []; const p = g.attributes.position;
-    for (let i = 0; i < p.count; i++) { const y = p.getY(i) / 10; COL.set(y > 0 ? 0xe9f7ff : 0x8a9a78); if (y > 0) COL.lerp(new T.Color(0x4aa3e0), Math.pow(y, .6)); c.push(COL.r, COL.g, COL.b); }
+    for (let i = 0; i < p.count; i++) { const y = p.getY(i) / 10; COL.set(y > 0 ? 0xdcebf4 : 0x77806a); if (y > 0) COL.lerp(new T.Color(0x3f86cc), Math.pow(y, .5)); if (y > .1 && Math.sin(i * 1.9) > .55) COL.lerp(new T.Color(0xffffff), .7); c.push(COL.r, COL.g, COL.b); }
     g.setAttribute('color', new T.Float32BufferAttribute(c, 3)); es.add(new T.Mesh(g, new T.MeshBasicMaterial({ vertexColors: true, side: T.BackSide })));
     const pm = new T.PMREMGenerator(this.renderer); s.environment = pm.fromScene(es, .02).texture; s.environmentIntensity = .55;
   }
 
   #materials() {
-    this.mat = new T.MeshStandardMaterial({ vertexColors: true, roughness: .78, metalness: 0 });
-    const glass = this.glassMat = new T.MeshStandardMaterial({ vertexColors: true, roughness: .14, metalness: .25, envMapIntensity: 1.5 });
+    this.mat = detailMaterial(new T.MeshStandardMaterial({ vertexColors: true, roughness: .82, metalness: 0 }));
+    const glass = this.glassMat = new T.MeshStandardMaterial({ vertexColors: true, roughness: .07, metalness: .35, envMapIntensity: 2.4 });
     glass.onBeforeCompile = sh => {
       sh.uniforms.uNight = this.uNight;
       sh.vertexShader = 'attribute float aLit; varying float vLit;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvLit = aLit;');
@@ -112,7 +115,7 @@ export class World {
     for (const [g, m, mat] of parts) {
       const name = mat.name || ''; const isGlass = /Glass|Windows/.test(name) && !color;
       const col = color ?? (isGlass ? 0x6fa6c4 : tint && /Main|Bricks/.test(name) ? tint[name.startsWith('Main') ? 0 : 1] : '#' + COL.copy(mat.color).multiplyScalar(1.5).getHexString());
-      b.raw(g, base.clone().multiply(m), col, isGlass ? b.rnd() : -1);
+      b.raw(g, base.clone().multiply(m), col, isGlass ? b.rnd() : -1, color ? 0 : /RoofBricks/.test(name) ? 5 : /Bricks/.test(name) ? 6 : 0);
     }
   }
 
@@ -128,7 +131,7 @@ export class World {
     for (let c = 0; c < COLS; c++) for (let r = 0; r < ROWS; r++) for (const [sx, sz] of [[1, -1], [-1, 1]]) { const x = bx(c) + sx * 4.86, z = bz(r) + sz * 2.2; b.lamp(x, .1, z, 2.7); this.lampPos.push([x, z]); }
     // sahil
     const HW = W / 2 + 4.6, HD = D / 2 + 4.6;
-    for (let i = 0; i < 64; i++) { const k = i / 64 * 4, s = Math.floor(k), u = (k - s - .5) * 2, x = s === 0 ? u * HW * .93 : s === 1 ? HW : s === 2 ? -u * HW * .93 : -HW, z = s === 0 ? HD : s === 1 ? -u * HD * .93 : s === 2 ? -HD : u * HD * .93; if (i % 5 === 2) palm(b, x, z, 1.15, -.1); else if (i % 5 === 4) b.bush(x, -.1, z, 1.7, [0xff6f91, 0xffd23f, 0xffffff][i % 3]); else b.tree(x + b.rnd() - .5, -.1, z + b.rnd() - .5, 1 + b.rnd() * .5, [0, 1, 0, 4, 3][i % 5]); }
+    for (let i = 0; i < 118; i++) { const k = i / 118 * 4, s = Math.floor(k), u = (k - s - .5) * 2, x = s === 0 ? u * HW * .93 : s === 1 ? HW : s === 2 ? -u * HW * .93 : -HW, z = s === 0 ? HD : s === 1 ? -u * HD * .93 : s === 2 ? -HD : u * HD * .93; if (i % 5 === 2) palm(b, x, z, 1.05 + b.rnd() * .3, -.1); else if (i % 5 === 4) b.bush(x, -.1, z, 1.7, [0xff6f91, 0xffd23f, 0xffffff][i % 3]); else b.tree(x + b.rnd() - .5, -.1, z + b.rnd() - .5, 1.05 + b.rnd() * .6, [0, 1, 0, 4, 3, 1, 4, 0, 2][i % 9]); }
     for (let i = 0; i < 9; i++) { const x = -HW + 9 + i * 6.4, z = HD + 5.6; b.cyl(.04, .04, 1.5, 0xffffff, x, -.45, z, 6).put(PARA(), [0xe63946, 0x2d8bba, 0xffb020][i % 3], x, 1.1, z, 1, .45, 1).box(.5, .12, 1.3, 0xffffff, x + 1.2, -.42, z).box(.5, .12, 1.3, 0xffe08a, x - 1.2, -.42, z); }
     // iskele
     for (let i = 0; i < 12; i++) b.box(1.1, .14, 2.6, i % 2 ? 0xb07d4b : 0xa57243, HW + 3.5 + i * 1.12, -.35, 14); for (let i = 0; i < 5; i++) for (const s of [-1, 1]) b.cyl(.1, .1, 2, 0x7a5636, HW + 4 + i * 3, -1.7, 14 + s * 1.2, 6);
@@ -162,7 +165,11 @@ export class World {
       }
       b.at(0, 0, 0);
     }
-    this.scene.add(this.#mesh(b.finish()));
+    const city = b.finish(); this.forest.fixed.push(...city.plants); this.scene.add(this.#mesh(city));
+    // çim alanları: yeşil kuşak, parklar, bahçeler
+    const ar = [], bw = 5.1; ar.push([0, D / 2 + 3.9, W + 10, bw, null, 7], [0, -D / 2 - 3.9, W + 10, bw, null, 4], [W / 2 + 3.9, 0, bw, D + 2.6, null, 7], [-W / 2 - 3.9, 0, bw, D + 2.6, null, 4]);
+    for (const [c, r2, kind] of RING) if (kind !== 'lunapark') ar.push([bx(c), bz(r2), 9, 9, kind === 'park' ? (u, v) => Math.abs(u) < .65 || Math.abs(v) < .65 || u * u + v * v < 3.8 : kind === 'kule' ? (u, v) => Math.abs(u) < 3.6 && Math.abs(v) < 3.6 : (u, v) => Math.abs(Math.abs(u) - 2.3) < 1.7 && Math.abs(Math.abs(v) - 2.2) < 1.7, kind === 'park' ? 13 : 9]);
+    this.grass = new Grass(this.scene, ar); this.grass.mesh.position.y = .15;
     // patron heykeli
     if (this.models.suit) { const s = new Builder(3); this.#bake(s, this.models.suit, { pose: true, h: 2.5, color: 0xf0b63a }); this.statue = new T.Mesh(s.finish().solid, new T.MeshStandardMaterial({ color: 0xf5bd45, metalness: .75, roughness: .28, envMapIntensity: 2 })); this.statue.castShadow = true; }
     // gece ışık havuzları
@@ -174,32 +181,8 @@ export class World {
 
   #sea() {
     const W = COLS * PITCH + 24.6, D = ROWS * PITCH + 24.6;
-    const mat = this.seaMat = new T.ShaderMaterial({
-      fog: true, uniforms: T.UniformsUtils.merge([T.UniformsLib.fog, { uT: { value: 0 }, uN: { value: 0 }, half: { value: new T.Vector2(W / 2 - 15, D / 2 - 15) } }]),
-      vertexShader: '#include <fog_pars_vertex>\nvarying vec3 w; void main(){ vec4 p = modelMatrix * vec4(position,1.); w = p.xyz; vec4 mvPosition = viewMatrix * p; gl_Position = projectionMatrix * mvPosition;\n#include <fog_vertex>\n}',
-      fragmentShader: `#include <common>
-        #include <fog_pars_fragment>
-        varying vec3 w; uniform float uT, uN; uniform vec2 half;
-        float h(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7)))*43758.5); }
-        float n(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y); }
-        void main(){
-          vec2 q = abs(w.xz) - half; float d = length(max(q,0.)) + min(max(q.x,q.y),0.) - 15.;
-          float wob = n(w.xz*.35 + uT*.25)*1.6;
-          vec3 c = mix(vec3(.42,.88,.86), vec3(.10,.60,.80), smoothstep(0.,9.,d+wob)); c = mix(c, vec3(.03,.36,.62), smoothstep(8.,60.,d+wob*3.));
-          float r = n(w.xz*vec2(.5,.9)+vec2(uT*.35,uT*.2)) * n(w.xz*vec2(1.1,.7)-vec2(uT*.3,-uT*.25)); c += smoothstep(.42,.62,r)*.17;
-          float foam = smoothstep(.55,.0,abs(d-.7-wob*.5-sin(uT*.7)*.5)) + .5*smoothstep(.35,.0,abs(d-3.-wob-sin(uT*.6+1.)*.7)); c = mix(c, vec3(1.), clamp(foam,0.,.85));
-          c = mix(c, c*vec3(.13,.2,.36), uN);
-          gl_FragColor = vec4(c,1.);
-          #include <tonemapping_fragment>
-          #include <colorspace_fragment>
-          #include <fog_fragment>
-        }`.replaceAll('half', 'uHalf'),
-    });
-    mat.uniforms.uHalf = mat.uniforms.half; delete mat.uniforms.half;
-    const sea = new T.Mesh(new T.PlaneGeometry(900, 900).rotateX(-Math.PI / 2), mat); sea.position.y = -1.15; this.scene.add(sea);
-    // uzak adalar ve tekneler
-    const b = new Builder(21); for (const [x, z, s] of [[-120, -40, 1.5], [-70, -135, 1.9], [30, -150, 1.5], [-150, 50, 1.1], [115, -95, 1.2]]) { b.at(x, -1.6, z).cyl(15 * s, 18 * s, 2.2, 0xf0dcaa, 0, 0, 0, 20); for (let i = 0; i < 6; i++) { const a = i * 1.1; b.put(CONE(), [0x5fa055, 0x74b35c, 0x528f52][i % 3], Math.cos(a) * 7 * s, 5 * s, Math.sin(a) * 6 * s, 8 * s, (8 + i % 3 * 5) * s, 8 * s, i); } }
-    b.at(0, 0, 0); this.scene.add(this.#mesh(b.finish(), false));
+    const sea = this.sea = makeSea(new T.Vector2(W / 2 - 15, D / 2 - 15)); sea.position.y = -1.15; this.scene.add(sea);
+    islands(this.scene, this.mat, this.forest);
     this.boats = []; for (let i = 0; i < 5; i++) { const k = new Builder(30 + i), c = [0xffffff, 0xe63946, 0x2d8bba, 0xffb020, 0xffffff][i]; k.box(1.7, .7, 4, c, 0, -.2, 0).put(PRI(), c, 0, .15, 2.5, .7, .85, 1.7, 0, Math.PI / 2).box(1.4, .1, 3.6, 0xc99a62, 0, .5, -.1); if (i % 2) k.cyl(.06, .08, 5, 0xeeeeee, 0, .5, .2, 6).put(SAIL(), 0xffffff, .04, .9, .05, 1, 4.3, 2.2); else k.box(1.1, .8, 1.5, 0xffffff, 0, .6, -.4).pane(1.14, .4, 1.1, 0, .85, -.3, 0x3a6f95, .5); const g = this.#mesh(k.finish(), false); g.scale.setScalar(1.3); this.scene.add(g); this.boats.push({ g, a: i * 1.4, r: 62 + i * 7, v: (.018 + i * .003) * (i % 2 ? 1 : -1) }); }
   }
 
@@ -263,9 +246,8 @@ export class World {
   #effects() {
     const mk = (g, m, n) => { const x = new T.InstancedMesh(g, m, n); x.frustumCulled = false; for (let i = 0; i < n; i++) x.setMatrixAt(i, M.makeScale(0, 0, 0)); this.scene.add(x); return { m: x, p: Array.from({ length: n }, () => ({ life: 0 })), i: 0 }; };
     this.coins = mk(new T.CylinderGeometry(.27, .27, .08, 16).rotateX(Math.PI / 2), new T.MeshStandardMaterial({ color: 0xffc93c, metalness: .65, roughness: .25, emissive: 0x9a5a00, emissiveIntensity: .5 }), 90);
-    this.puffs = mk(new T.IcosahedronGeometry(.5, 1), new T.MeshStandardMaterial({ color: 0xffffff, roughness: 1, transparent: true, opacity: .8 }), 90);
-    // bulutlar
-    const b = new Builder(44); this.clouds = new T.Group(); for (let i = 0; i < 7; i++) { b.at(0, 0, 0).ball(3, 0xffffff, 0, 0, 0, .55, 2).ball(2.2, 0xffffff, 2.8, -.2, .5, .55, 2).ball(2, 0xffffff, -2.7, -.3, -.3, .55, 2).ball(1.5, 0xffffff, .8, 1, .4, .6, 2); const g = new T.Mesh(b.finish().solid, this.cloudMat ??= new T.MeshStandardMaterial({ color: 0xffffff, roughness: 1, transparent: true, opacity: .92, emissive: 0xffffff, emissiveIntensity: .25 })); g.position.set(-60 + i * 21, 27 + i % 3 * 3, i % 2 ? -52 - i * 4 : 46 + i * 3); g.scale.setScalar(.8 + i % 3 * .3); this.clouds.add(g); } this.scene.add(this.clouds);
+    this.puffs = { b: new Billows(this.scene, 110, { order: 7 }), p: Array.from({ length: 110 }, () => ({ life: 0 })), i: 0 };
+    this.clouds = new Clouds(this.scene); this.gulls = new Gulls(this.scene); this.wake = new Billows(this.scene, 60, { opacity: .5, order: 2 }); this.wk = 0;
     // sıcak hava balonu (hediye)
     const k = new Builder(50), cc = [0xe63946, 0xffffff, 0xffb020, 0xffffff]; for (let i = 0; i < 12; i++) k.raw(new T.SphereGeometry(2.6, 3, 14, i * Math.PI / 6, Math.PI / 6 + .01, 0, Math.PI * .86), new T.Matrix4().makeTranslation(0, 4.6, 0), cc[i % 4]);
     k.box(1.2, .9, 1.2, 0xa9743f, 0, 0, 0).box(1.35, .16, 1.35, 0x7d5430, 0, .85, 0).box(.7, .55, .7, 0xffc93c, 0, .8, 0).box(.76, .57, .16, 0xe63946, 0, .8, 0); for (const [x, z] of [[.5, .5], [-.5, .5], [.5, -.5], [-.5, -.5]]) k.cyl(.02, .02, 1.6, 0x7d5430, x, .9, z, 5);
@@ -274,15 +256,15 @@ export class World {
   #emit(pool, o) { const p = pool.p[pool.i++ % pool.p.length]; Object.assign(p, { r: Math.random() * 6 }, o); p.max = p.life; }
   #particles(dt) {
     const c = this.coins; c.p.forEach((p, i) => { if (p.life <= 0) return; p.life -= dt; p.vy -= 13 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; if (p.y < .3 && p.vy < 0) { p.y = .3; p.vy *= -.45; } p.r += dt * 7; const s = p.life <= 0 ? 0 : Math.min(1, p.life * 3); c.m.setMatrixAt(i, M.compose(V.set(p.x, p.y, p.z), Q.setFromAxisAngle(UP, p.r), S1.setScalar(s))); }); c.m.instanceMatrix.needsUpdate = true;
-    const f = this.puffs; f.p.forEach((p, i) => { if (p.life <= 0) return; p.life -= dt; const k = 1 - p.life / p.max; p.x += (p.vx + .25) * dt; p.y += p.vy * dt; p.z += p.vz * dt; const s = p.life <= 0 ? 0 : p.size * Math.sin(Math.min(1, k * 1.15 + .12) * Math.PI) * 1.2; f.m.setMatrixAt(i, M.compose(V.set(p.x, p.y, p.z), Q.setFromAxisAngle(UP, p.r), S1.setScalar(Math.max(0, s)))); }); f.m.instanceMatrix.needsUpdate = true;
+    const f = this.puffs; f.p.forEach((p, i) => { if (p.life <= 0) return; p.life -= dt; const k = 1 - p.life / p.max; p.x += (p.vx + .3) * dt; p.y += p.vy * dt; p.z += p.vz * dt; f.b.set(i, p.x, p.y, p.z, p.size * (1 + k * 2.2), p.life <= 0 ? 0 : (1 - k) * Math.min(1, k * 6) * (p.a ?? .85), p.r + k, this.camera); }); f.b.done(); const g = 1 - this.night * .8; f.b.mat.color.setRGB(g, g, g);
   }
   burst(i, n = 10) { const g = this.lotObj[i], p = g.group.position; for (let k = 0; k < n; k++) { const a = Math.random() * 6.3, v = 1 + Math.random() * 2.4; this.#emit(this.coins, { x: p.x + 1, y: g.h * .6 + .6, z: p.z + 1, vx: Math.cos(a) * v, vy: 5 + Math.random() * 4, vz: Math.sin(a) * v, life: 1.1 + Math.random() * .4 }); } }
-  dust(i, n = 22) { const p = this.lotObj[i].group.position; for (let k = 0; k < n; k++) { const a = k / n * 6.3; this.#emit(this.puffs, { x: p.x + Math.cos(a) * 3.6, y: .5, z: p.z + Math.sin(a) * 3.6, vx: Math.cos(a) * 2, vy: .7 + Math.random(), vz: Math.sin(a) * 2, size: 1 + Math.random(), life: .9 + Math.random() * .5 }); } }
+  dust(i, n = 22) { const p = this.lotObj[i].group.position; for (let k = 0; k < n; k++) { const a = k / n * 6.3; this.#emit(this.puffs, { x: p.x + Math.cos(a) * 3.6, y: .5, z: p.z + Math.sin(a) * 3.6, vx: Math.cos(a) * 2, vy: .7 + Math.random(), vz: Math.sin(a) * 2, size: 1.9 + Math.random() * 1.4, life: .9 + Math.random() * .5 }); } }
 
   setLot(i, kind, tier, animate = false) {
     const o = this.lotObj[i]; if (o.kind === kind && o.tier === tier) return;
     o.kind = kind; o.tier = tier; for (const c of [...o.group.children]) { if (c !== this.statue) c.traverse(m => m.geometry && m.geometry.dispose()); o.group.remove(c); }
-    const g = this.#mesh(makeBuilding(kind, tier)); o.body = g; o.group.add(g); const bb = new T.Box3(); g.traverse(m => { if (m.geometry) { m.geometry.computeBoundingBox(); bb.union(m.geometry.boundingBox); } }); o.h = kind === 'arsa' ? 2.4 : Math.min(bb.max.y, 26);
+    const made = makeBuilding(kind, tier); this.forest.lots.set(i, { l: made.plants, x: o.group.position.x, y: .1, z: o.group.position.z }); this.forestDirty = true; const g = this.#mesh(made); o.body = g; o.group.add(g); const bb = new T.Box3(); g.traverse(m => { if (m.geometry) { m.geometry.computeBoundingBox(); bb.union(m.geometry.boundingBox); } }); o.h = kind === 'arsa' ? 2.4 : Math.min(bb.max.y, 26);
     if (kind === 'is' && this.statue) { this.statue.position.set(2.7, 1.1, 2.7); this.statue.rotation.y = Math.PI / 4; o.group.add(this.statue); }
     if (kind === 'galeri') [['suv', 2.6, .4, 2.7, .6, 1.25], ['sedan', -2.9, .35, -.6, .4, 1.1], ['taxi', -.6, .35, -.6, .4, 1.1], ['van', 1.4, .35, -1, .4, 1]].slice(0, 2 + tier).forEach(([k, x, y, z, a, s]) => { const m = this.carMesh[k]; if (!m) return; const c = new T.Mesh(m.geometry.clone(), m.material); c.position.set(x, y, z); c.rotation.y = a; c.scale.setScalar(s * 1.25); c.castShadow = true; o.group.add(c); });
     if (animate) { o.anim = 0; this.dust(i); }
@@ -291,26 +273,30 @@ export class World {
   setDevelopment(n, animate) { let grew = 0; for (const t of this.towers) if (!t.g.visible && n >= t.at) { t.g.visible = true; t.anim = animate ? 0 : 1; grew++; this.shadowDirty = true; } return grew; }
 
   // ---------- kamera ----------
+  setQuality(q) { this.quality = q; const m = devicePixelRatio || 1; this.dpr = q === 'ultra' ? Math.min(m, 3) : q === 'dusuk' ? Math.min(m, 1.35) : Math.min(m, 2.5); this.fn = 0; if (this.w) this.resize(); }
   resize() { const w = this.canvas.clientWidth || innerWidth, h = this.canvas.clientHeight || innerHeight; this.w = w; this.h = h; this.renderer.setPixelRatio(this.dpr); this.renderer.setSize(w, h, false); this.camera.aspect = w / h; this.camera.fov = w < h ? 30 : 24; this.camera.updateProjectionMatrix(); }
-  focus(i, sheet = true) { const o = this.lotObj[i], p = o.group.position, d = clamp(38 + o.h * 1.5, 40, 72); this.cam.tdist = d; const off = sheet && this.w < this.h ? d * .15 : 0, a = this.cam.taz; this.cam.tx = p.x + Math.sin(a) * (off - o.h * .2); this.cam.tz = p.z + Math.cos(a) * (off - o.h * .2); this.cam.vx = this.cam.vz = 0; }
-  overview() { this.cam.tdist = this.w < this.h ? 142 : 100; this.cam.tx = 0; this.cam.tz = 3; }
+  focus(i, sheet = true) { this.cam.ttilt = 0; const o = this.lotObj[i], p = o.group.position, d = clamp(38 + o.h * 1.5, 40, 72); this.cam.tdist = d; const off = sheet && this.w < this.h ? d * .15 : 0, a = this.cam.taz; this.cam.tx = p.x + Math.sin(a) * (off - o.h * .2); this.cam.tz = p.z + Math.cos(a) * (off - o.h * .2); this.cam.vx = this.cam.vz = 0; }
+  cinema(on) { this.cine = on; this.ct = 0; if (!on) { this.cam.ttilt = 0; this.cam.tdist = 92; } }
+  overview() { this.cam.ttilt = 0; this.cam.tdist = this.w < this.h ? 142 : 100; this.cam.tx = 0; this.cam.tz = 3; }
   #camera(dt) {
     const c = this.cam; if (!this.drag) { c.tx += c.vx * dt; c.tz += c.vz * dt; const f = Math.exp(-4 * dt); c.vx *= f; c.vz *= f; }
     c.tx = clamp(c.tx, -30, 30); c.tz = clamp(c.tz, -36, 36); c.tdist = clamp(c.tdist, 30, 165); c.taz = clamp(c.taz, .32, 1.25);
-    const k = 1 - Math.exp(-9 * dt); c.x = lerp(c.x, c.tx, k); c.z = lerp(c.z, c.tz, k); c.dist = lerp(c.dist, c.tdist, k); c.az = lerp(c.az, c.taz, k);
-    const el = lerp(.6, .74, clamp((c.dist - 30) / 110, 0, 1)), ch = Math.cos(el) * c.dist; this.camera.position.set(c.x + Math.sin(c.az) * ch, Math.sin(el) * c.dist, c.z + Math.cos(c.az) * ch); this.camera.lookAt(c.x, 1.5, c.z); this.camera.updateMatrixWorld();
-    this.camera.near = Math.max(2, c.dist * .3); this.camera.far = c.dist + 420; this.camera.updateProjectionMatrix(); this.scene.fog.near = c.dist + 45; this.scene.fog.far = c.dist + 260;
+    if (this.cine) { this.ct += dt; const s = this.ct; c.taz = .78 + Math.sin(s * .11) * .44; c.tdist = 62 + Math.sin(s * .17) * 14; c.tx = Math.sin(s * .07) * 12; c.tz = Math.cos(s * .09) * 14; c.ttilt = -.5 + Math.sin(s * .13) * .07; }
+    c.ttilt = clamp(c.ttilt, -.56, .5); c.tilt = lerp(c.tilt, c.ttilt, 1 - Math.exp(-(this.cine ? 1.6 : 8) * dt));
+    const k = 1 - Math.exp(-(this.cine ? 1.6 : 9) * dt); c.x = lerp(c.x, c.tx, k); c.z = lerp(c.z, c.tz, k); c.dist = lerp(c.dist, c.tdist, k); c.az = lerp(c.az, c.taz, k);
+    const el = clamp(lerp(.52, .72, clamp((c.dist - 30) / 110, 0, 1)) + c.tilt, .1, 1.25), ch = Math.cos(el) * c.dist; this.camera.position.set(c.x + Math.sin(c.az) * ch, Math.sin(el) * c.dist, c.z + Math.cos(c.az) * ch); this.camera.lookAt(c.x, 1.5 + Math.max(0, -c.tilt) * c.dist * .2, c.z); this.camera.updateMatrixWorld();
+    this.camera.near = Math.max(2, c.dist * (this.cine || c.tilt < -.1 ? .08 : .25)); this.camera.far = 3400; this.camera.updateProjectionMatrix(); this.scene.fog.near = c.dist + 70; this.scene.fog.far = c.dist + 1050;
   }
   #ground(px, py, out) { V.set(px / this.w * 2 - 1, 1 - py / this.h * 2, .5).unproject(this.camera).sub(this.camera.position); const t = -this.camera.position.y / V.y; return out.copy(this.camera.position).addScaledVector(V, t > 0 ? Math.min(t, 400) : 400); }
   #input() {
     const el = this.canvas, pt = new Map(); let moved = 0, last = 0, start = 0; const A = new T.Vector3(), B = new T.Vector3();
-    const two = () => { const [a, b] = [...pt.values()]; return { d: Math.hypot(a.x - b.x, a.y - b.y), a: Math.atan2(b.y - a.y, b.x - a.x) }; }; let g = null;
+    const two = () => { const [a, b] = [...pt.values()]; return { d: Math.hypot(a.x - b.x, a.y - b.y), a: Math.atan2(b.y - a.y, b.x - a.x), y: (a.y + b.y) / 2 }; }; let g = null;
     el.addEventListener('pointerdown', e => { try { el.setPointerCapture(e.pointerId); } catch {} pt.set(e.pointerId, { x: e.offsetX, y: e.offsetY }); if (pt.size === 1) { moved = 0; start = e.timeStamp; this.cam.vx = this.cam.vz = 0; } else { moved = 99; g = two(); } this.drag = true; last = e.timeStamp; });
     el.addEventListener('pointermove', e => {
       const p = pt.get(e.pointerId); if (!p) return; const c = this.cam;
       if (pt.size === 1) { this.#ground(p.x, p.y, A); this.#ground(e.offsetX, e.offsetY, B); const dx = A.x - B.x, dz = A.z - B.z; moved += Math.hypot(e.offsetX - p.x, e.offsetY - p.y); if (moved > 7) { c.tx += dx; c.tz += dz; c.x += dx * .6; c.z += dz * .6; const dt = Math.max(.008, (e.timeStamp - last) / 1000); c.vx = lerp(c.vx, clamp(dx / dt, -60, 60), .35); c.vz = lerp(c.vz, clamp(dz / dt, -60, 60), .35); } last = e.timeStamp; }
       p.x = e.offsetX; p.y = e.offsetY;
-      if (pt.size === 2 && g) { const n = two(); c.tdist *= g.d / Math.max(20, n.d); let da = n.a - g.a; if (da > Math.PI) da -= 2 * Math.PI; if (da < -Math.PI) da += 2 * Math.PI; c.taz += da; g = n; }
+      if (pt.size === 2 && g) { const n = two(); c.tdist *= g.d / Math.max(20, n.d); let da = n.a - g.a; if (da > Math.PI) da -= 2 * Math.PI; if (da < -Math.PI) da += 2 * Math.PI; c.taz += da; c.ttilt += (n.y - g.y) * .0045; g = n; }
     });
     const up = e => { if (!pt.has(e.pointerId)) return; pt.delete(e.pointerId); g = null; if (!pt.size) { this.drag = false; if (e.timeStamp - last > 80) this.cam.vx = this.cam.vz = 0; if (e.type === 'pointerup' && moved < 9 && e.timeStamp - start < 600) this.#tap(e.offsetX, e.offsetY); } };
     el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
@@ -318,6 +304,7 @@ export class World {
     for (const n of ['gesturestart', 'gesturechange']) addEventListener(n, e => e.preventDefault(), { passive: false });
   }
   #tap(px, py) {
+    if (this.cine) return this.handlers.cine();
     const ray = new T.Raycaster(); ray.setFromCamera(new T.Vector2(px / this.w * 2 - 1, 1 - py / this.h * 2), this.camera);
     if (this.balloon?.visible && ray.ray.intersectsSphere(new T.Sphere(V.copy(this.balloon.position).add(V2.set(0, 3.5, 0)), 4))) return this.handlers.balloon();
     let best = -1, bd = 1e9; this.lotObj.forEach((o, i) => { const p = o.group.position; for (const [r, h] of [[4.9, 1], [3.6, o.h]]) { const hit = ray.ray.intersectBox(new T.Box3(new T.Vector3(p.x - r, 0, p.z - r), new T.Vector3(p.x + r * .85, h, p.z + r * .85)), V); if (hit) { const d = hit.distanceTo(this.camera.position); if (d < bd) { bd = d; best = i; } } } });
@@ -333,28 +320,31 @@ export class World {
   #sky() {
     let n = this.mode === 'gece' ? 1 : this.mode === 'gunduz' ? 0 : clamp(.5 - Math.cos((this.dayT - .02) * Math.PI * 2) * 1.6 - .95, 0, 1);
     this.night = lerp(this.night, n, .04); n = this.night; const dusk = Math.sin(n * Math.PI);
-    this.uNight.value = n; this.seaMat.uniforms.uN.value = n;
-    COL.set(0x9fdcf5).lerp(new T.Color(0xffa873), dusk * .75).lerp(new T.Color(0x101c3d), n * n); this.scene.background.copy(COL); this.scene.fog.color.copy(COL);
-    this.sun.color.set(0xfff0d2).lerp(new T.Color(0xff9a56), dusk * .8).lerp(new T.Color(0x8fb0ff), n * n); this.sun.intensity = lerp(3, .9, n);
-    this.hemi.color.set(0xdff3ff).lerp(new T.Color(0x5a78c8), n); this.hemi.groundColor.set(0xa9b27a).lerp(new T.Color(0x2a3050), n); this.hemi.intensity = lerp(1.15, .75, n); this.scene.environmentIntensity = lerp(.55, .14, n);
-    this.poolMat.opacity = n * .85; this.beamMat.opacity = n * .55; this.pools.visible = this.beam.visible = n > .02; if (this.cloudMat) { this.cloudMat.emissiveIntensity = lerp(.25, .02, n); }
+    U.uNight.value = n; const mix3 = (u, a, b, c) => u.value.set(a).lerp(COL.set(b), dusk * .8).lerp(COL.set(c), n * n);
+    mix3(U.uHor, 0xa9d6f5, 0xf0a070, 0x18233f); mix3(U.uZen, 0x0f5fc0, 0x54598f, 0x050a1c); mix3(U.uGlow, 0xfff0d0, 0xffa050, 0x8fa8d8); U.uCover.value = .52 + n * .05;
+    this.scene.fog.color.copy(U.uHor.value);
+    this.sun.color.set(0xffedcf).lerp(COL.set(0xff9a56), dusk * .8).lerp(COL.set(0x8fb0ff), n * n); this.sun.intensity = lerp(3.7, .8, n);
+    this.hemi.color.set(0xcfe4ff).lerp(new T.Color(0x5a78c8), n); this.hemi.groundColor.set(0x8d8a62).lerp(new T.Color(0x2a3050), n); this.hemi.intensity = lerp(.8, .7, n); this.scene.environmentIntensity = lerp(.5, .1, n);
+    this.poolMat.opacity = n * .85; this.beamMat.opacity = n * .55; this.pools.visible = this.beam.visible = n > .02;
     for (const m of this.signCache.values()) m.emissiveIntensity = lerp(.12, .95, n);
   }
   update(dt) {
-    dt = Math.min(dt, .1); this.time += dt; this.dayT = (this.dayT + dt / 300) % 1; this.seaMat.uniforms.uT.value = this.time;
+    dt = Math.min(dt, .1); this.time += dt; this.dayT = (this.dayT + dt / 300) % 1; U.uTime.value = this.time;
     this.#camera(dt); this.#sky(); if (this.cars.length) this.#moveCars(dt); this.#movePeople(dt); this.#particles(dt);
     if (this.wheel) this.wheel.children.forEach(m => m.rotation.z += dt * .16);
     for (const b of this.boats) { b.a += b.v * dt; b.g.position.set(Math.cos(b.a) * b.r * .95, -.95 + Math.sin(this.time + b.r) * .1, Math.sin(b.a) * b.r * 1.08); b.g.rotation.set(0, -b.a + (b.v > 0 ? 0 : Math.PI), Math.sin(this.time * .8 + b.r) * .05); }
-    for (const c of this.clouds.children) { c.position.x += dt * .7; if (c.position.x > 95) c.position.x = -95; }
+    this.clouds.update(dt, this.camera, this.night); this.gulls.update(dt, this.night); this.grass.detail(this.cam.dist, this.quality === 'dusuk' ? .35 : 1);
+    this.boats.forEach((b, i) => { for (let k = 0; k < 12; k++) { const u = k / 12, a = b.a - Math.sign(b.v) * (.05 + u * .2); this.wake.set(i * 12 + k, Math.cos(a) * b.r * .95, -.95, Math.sin(a) * b.r * 1.08, 2 + u * 3.4, (1 - u) * .6, k * 2.1 + i, this.camera); } }); const wg = 1 - this.night * .8; this.wake.mat.color.setRGB(wg, wg, wg); this.wake.done();
     for (const o of this.lotObj) if (o.anim < 1) { o.anim = Math.min(1, o.anim + dt / 1.3); const s = elastic(o.anim); o.group.scale.set(lerp(.86, 1, Math.min(1, o.anim * 3)), Math.max(.02, s), lerp(.86, 1, Math.min(1, o.anim * 3))); this.shadowDirty = true; }
     for (const t of this.towers) if (t.anim < 1) { t.anim = Math.min(1, t.anim + dt / 2.4); t.g.scale.y = Math.max(.01, 1 - Math.pow(1 - t.anim, 3)); this.shadowDirty = true; }
     // fabrika bacası
-    this.lots.forEach((l, i) => { const o = this.lotObj[i]; if (o.kind === 'fabrika' && Math.random() < dt * 2.6) { const p = o.group.position, k = Math.floor(Math.random() * (1 + (o.tier >= 1) + (o.tier >= 3))); this.#emit(this.puffs, { x: p.x - 3.4 + k * 1.2, y: 6.6, z: p.z - 4.2, vx: .3, vy: 1.3, vz: 0, size: .95, life: 2.6 }); } });
+    this.lots.forEach((l, i) => { const o = this.lotObj[i]; if (o.kind === 'fabrika' && Math.random() < dt * 5) { const p = o.group.position, k = Math.floor(Math.random() * (1 + (o.tier >= 1) + (o.tier >= 3))); this.#emit(this.puffs, { x: p.x - 3.4 + k * 1.2, y: 6.6, z: p.z - 4.2, vx: .35, vy: 1.35, vz: 0, size: 1.1, a: .6, life: 4.2 }); } });
     if (this.balloon.visible) { this.bt += dt; const k = this.bt / 34; if (k > 1) this.stopBalloon(); else { const c = this.cam, u = lerp(-1, 1, k) * c.dist * .24, f = Math.sin(this.time * .3) * 3 - 4; this.balloon.position.set(c.x + Math.cos(c.az) * u + Math.sin(c.az) * f, clamp(c.dist * .14, 8, 15) + Math.sin(this.time * .7), c.z - Math.sin(c.az) * u + Math.cos(c.az) * f); } }
-    if (this.shadowDirty) { this.renderer.shadowMap.needsUpdate = true; this.shadowDirty = false; }
+    if (this.forestDirty) { this.forest.rebuild(); this.forestDirty = false; this.shadowDirty = true; }
+    this.shT = (this.shT || 0) + dt; if (this.shadowDirty && this.shT > .16) { this.shT = 0; this.renderer.shadowMap.needsUpdate = true; this.shadowDirty = false; }
     this.renderer.render(this.scene, this.camera);
     // yavaş cihazda çözünürlüğü düşür
-    this.ft = lerp(this.ft ?? dt, dt, .03); this.fn = (this.fn || 0) + 1; if (this.fn > 150 && this.ft > 1 / 34 && this.dpr > 1.05) { this.dpr = Math.max(1, this.dpr - .3); this.fn = 0; this.resize(); }
+    this.ft = lerp(this.ft ?? dt, dt, .03); this.fn = (this.fn || 0) + 1; if (this.quality === 'auto' && this.fn > 90 && this.ft > 1 / 42 && this.dpr > 1.3) { this.dpr = Math.max(1.3, this.dpr - .3); this.fn = 0; this.ft = 1 / 60; this.resize(); }
   }
 }
 let _p, _c, _s, _r;
