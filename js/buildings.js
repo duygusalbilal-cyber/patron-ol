@@ -1,6 +1,6 @@
 // 12 özel bina. Her biri kademeyle (0-4) büyür: 10, 25, 50 ve 100. seviyede yeni kat, süs ve ışık kazanır.
 // Kamera +x/+z yönünden baktığı için tabelalar ve vitrinler o iki yüzdedir.
-import { Builder } from './build.js?v=23';
+import { Builder } from './build.js?v=24';
 
 const GRASS = 0x86c25a, PAVE = 0xe3d9c6, PAVE2 = 0xcdbfa8, GOLD = 0xf2bb3f;
 const sign = (text, w, h, x, y, z, o = {}) => ({ text, w, h, x, y, z, axis: 'z', bg: '#1d3557', fg: '#fff', ...o });
@@ -199,6 +199,46 @@ const F = {
     return [sign('ÜNİVERSİTE', 2.9, .36, -.4, 3.3, 1.37, { bg: '#fff4df', fg: '#7a2e1d' })];
   },
   // satılık arsa
+  liman(b, t) { // 16 × 26 rıhtım; deniz +x yönünde
+    const cs = [0x9b3a2e, 0x2f6690, 0x3b7a57, 0xc9822b, 0xb9bdc0, 0x7a2f44, 0x254a73, 0xd8d3c6], Y = 0xe3a72a, CB = [0x9b3a2e, 0xc9822b, 0x2f6690], BX = new T.BoxGeometry(1, 1, 1);
+    b.slab(15.4, 25.4, .06, 0x565c66, 0, 0, 0, .5); for (const x of [4.1, 7]) b.box(.12, .05, 25, 0x9aa3ab, x, .06, 0); for (let i = 0; i < 12; i++) b.box(.3, .01, 1.1, 0xf5c542, 7.45, .07, -12 + i * 2.18);
+    for (let k = 0; k < 9; k++) b.cyl(.13, .17, .3, 0x22282d, 7.5, .05, -12 + k * 3, 10);
+    const n = 1 + (t >= 1) + (t >= 3); // vinçler
+    for (let k = 0; k < n; k++) { const z = [-6.5, 2.5, 9.6][k], c = CB[k];
+      for (const x of [4.1, 7]) for (const s of [-1, 1]) b.box(.3, 7.4, .3, c, x, .3, z + s * 1.5).box(.4, .3, .7, 0x2a2f34, x, .05, z + s * 1.5);
+      for (const s of [-1, 1]) { b.box(3.2, .26, .26, c, 5.55, 3.6, z + s * 1.5).box(3.2, .3, .3, c, 5.55, 7.5, z + s * 1.5).put(BX, c, 5.55, 5.6, z + s * 1.5, .16, 4.7, .16, 0, 0, .66).put(BX, 0xaab2b8, 7.5, 9.1, z + s * .5, 7, .05, .05, 0, 0, -.33).put(BX, 0xaab2b8, 2.6, 9.1, z + s * .5, 4.4, .05, .05, 0, 0, .56); }
+      for (const x of [4.1, 7]) b.box(.26, .26, 3.2, c, x, 7.5, z).box(.22, .22, 3.2, c, x, 3.6, z);
+      b.box(15.5, .32, .22, c, 6.2, 7.9, z - .5).box(15.5, .32, .22, c, 6.2, 7.9, z + .5); for (let i = 0; i < 16; i++) b.box(.08, .12, 1, c, -1.2 + i, 8, z); b.box(.24, 2.6, .24, c, 4.9, 8, z - .5).box(.24, 2.6, .24, c, 4.9, 8, z + .5).box(.24, .24, 1.2, c, 4.9, 10.5, z);
+      b.box(1.9, .75, 1.15, 0x59646d, .4, 8.2, z).box(1, .7, 1, 0xe9ecee, 9.4 + k * .8, 7, z).pane(.05, .4, .8, 9.93 + k * .8, 7.1, z, 0x28404f).box(.03, 3.2, .03, 0x33383c, 10.6, 4.4, z - .4).box(.03, 3.2, .03, 0x33383c, 10.6, 4.4, z + .4).box(.9, .12, 2.2, Y, 10.6, 4.3, z).box(.94, .8, 2.45, cs[k * 3 + 1], 10.6, 3.45, z).glow(.07, 0xff3b30, 13.9, 8.3, z); }
+    for (let r = 0; r < 6; r++) for (let q = 0; q < 6; q++) { if (q > 1 + t || (r === 2 && q > 3)) continue; const x = -4.4 + r * 1.12 + (r > 2 ? .7 : 0), z = -11 + q * 2.75, hh = 1 + Math.floor(b.rnd() * (1.6 + t * .75)); for (let y = 0; y < hh; y++) { const c = cs[Math.floor(b.rnd() * 8)]; b.box(.98, .84, 2.5, c, x, .06 + y * .87, z).box(.9, .74, .03, (c & 0xfefefe) / 2 | 0, x, .11 + y * .87, z + 1.25); for (let i = 0; i < 5; i++) b.box(.02, .7, .05, (c & 0xfefefe) / 2 | 0, x + .5, .12 + y * .87, z - 1 + i * .5); } }
+    b.box(4.6, 2.6, 6, 0xdfe3ea, -4.9, .05, 9).roof(5, 1, 6.4, 0x4d6b7c, -4.9, 2.65, 9); for (const z of [-1.8, 0, 1.8]) b.box(.06, 1.7, 1.3, 0x3f5a70, -2.57, .06, 9 + z); for (const x of [-1.2, 1.2]) b.box(1.5, 1.8, .06, 0x3f5a70, -4.9 + x, .06, 12.03);
+    b.mass(2.6, 3 + t * .5, 2.6, -6, .05, 3.6, { wall: 0xe9e2d2, trim: 0x1d3557, floors: 3, band: true, sill: false }).roofKit(2.6, 2.6, 3.05 + t * .5, -6, 3.6, { c: 0x1d3557, solar: false });
+    for (const [x, z, c] of [[1.4, 7.4, 0xe3a72a], [2.6, 11.2, 0xb3352c]].slice(0, 1 + (t >= 2))) b.box(.7, .5, 1.5, c, x, .25, z).box(.6, .55, .6, 0x2a3036, x, .75, z - .3).box(.1, 1.7, .1, 0x3a4148, x - .25, .2, z + .8).box(.1, 1.7, .1, 0x3a4148, x + .25, .2, z + .8).box(.9, .7, 1.1, cs[t], x, .5, z + 1.45);
+    if (t >= 2) { b.cyl(.55, .85, 4.6, 0xf4f1ea, 6.9, .05, 12, 20).cyl(.68, .74, .8, 0xc23b32, 6.9, 1.4, 12, 20).cyl(.6, .66, .8, 0xc23b32, 6.9, 3, 12, 20).cyl(.72, .72, .1, 0x33383c, 6.9, 4.65, 12, 20).cyl(.36, .36, .7, 0xbfe0e6, 6.9, 4.75, 12, 14).glow(.24, 0xfff0b0, 6.9, 5.1, 12).dome(.46, 0xc23b32, 6.9, 5.45, 12, .8); }
+    for (const z of [-12, -2, 7]) b.lamp(-7.3, .05, z, 3.6);
+    return [sign('LİMAN', 2.8, .8, -4.9, 2.25, 12.1, { bg: '#1d3557' }), sign('LİMAN', 3.4, .8, -2.5, 2.25, 9, { bg: '#1d3557', axis: 'x' })];
+  },
+  hava(b, t) { // 64 × 18; pist +z tarafında, terminal şehir tarafında
+    const G = 0x9aa3ab, W = 0xf2f4f5;
+    b.slab(63, 5, .06, 0x515b69, 0, 0, 5.2, .6).slab(40, 9.6, .05, 0xbfc8d0, -2, 0, -3.2, .6).box(3, .062, 4, 0x515b69, -20, 0, 1.6).box(3, .062, 4, 0x515b69, 16, 0, 1.6);
+    for (let i = 0; i < 17; i++) b.box(1.7, .012, .16, W, -25.6 + i * 3.2, .062, 5.2); for (const s of [-1, 1]) { for (let i = 0; i < 6; i++) b.box(2.2, .012, .28, W, s * 29.6, .062, 3.7 + i * .6); b.box(60, .012, .08, W, 0, .062, 5.2 + s * 2.3); }
+    for (let i = 0; i < 26; i++) for (const s of [-1, 1]) b.glow(.055, i % 13 ? 0xfff0c4 : 0x59d08a, -30 + i * 2.4, .1, 5.2 + s * 2.62); for (let i = 0; i < 14; i++) b.box(.9, .012, .1, 0xf5c542, -19 + i * 2.7, .062, 1.5);
+    const L = 13 + t * 2.4, x0 = -4; // terminal
+    b.box(L, 2.2, 3.4, W, x0, .05, -6).box(L + .5, .18, 4.4, 0xdfe3ea, x0, 2.25, -5.8); const m = Math.round(L / 1.1); for (let i = 0; i < m; i++) { const x = x0 - L / 2 + (i + .5) * L / m; b.pane(L / m * .86, 1.7, .06, x, .35, -4.27, 0x6fa9c9, .2).box(.07, 2.2, .14, 0xffffff, x + L / m / 2, .05, -4.24); }
+    for (let i = 0; i < 3; i++) b.pane(.06, 1.7, .9, x0 + L / 2 + .03, .35, -7.1 + i * 1.1, 0x6fa9c9, .2);
+    const wv = 5 + t; for (let i = 0; i < wv; i++) { const w = L / wv, x = x0 - L / 2 + (i + .5) * w; b.put(new T.CylinderGeometry(1, 1, 1, 22, 1, false, -Math.PI / 2, Math.PI), 0x4f8f9b, x, 2.4, -5.9, w * .5, 4.3, .95, 0, -Math.PI / 2, 0).pane(w * .8, .05, .5, x, 2.42, -3.85, 0x6fa9c9, .3); }
+    for (let i = 0; i < 1 + Math.min(3, t); i++) { const x = x0 - L / 2 + 2.6 + i * 5.2; b.box(.9, .8, 3, W, x, 1, -2.9).pane(.04, .4, 2.6, x + .47, 1.2, -2.9, 0x28404f).cyl(.14, .14, 1, G, x, .05, -1.8, 10); }
+    if (t >= 1) b.cyl(.62, .85, 6.4, W, 13.4, .05, -6, 20).cyl(1.45, .8, .9, 0xdfe3ea, 13.4, 6.4, -6, 20).cyl(1.5, 1.35, .95, 0x24485e, 13.4, 7.3, -6, 12).cyl(1.7, 1.7, .16, W, 13.4, 8.25, -6, 20).cyl(.04, .06, 1.6, G, 13.4, 8.4, -6, 6).glow(.1, 0xff3b30, 13.4, 10, -6).box(3, 1.4, 2.4, W, 13.4, .05, -6).pane(2.6, .7, .05, 13.4, .4, -4.78, 0x6fa9c9);
+    for (let i = 0; i < (t >= 2) + (t >= 4); i++) { const x = 20.4 + i * 6.4; b.put(new T.CylinderGeometry(1, 1, 1, 26, 1, false, -Math.PI / 2, Math.PI), [0x4d6b7c, 0x7a5a50][i], x, .05, -5.4, 2.9, 5.4, 3.1, 0, -Math.PI / 2, 0).box(4.6, 2.1, .06, 0x2a3a46, x, .05, -2.68); for (let k = 0; k < 4; k++) b.box(.05, 2.1, .08, 0xc9d0da, x - 1.7 + k * 1.15, .05, -2.66); }
+    for (const [x, z, c] of [[1.4, 0, 0xe3a72a], [-14.4, -.6, 0xf2f4f5], [-9, .3, 0xb3352c]].slice(0, 1 + Math.min(2, t))) b.box(1.3, .4, .7, c, x, .15, z).box(.45, .4, .66, 0x2a3a46, x + .35, .55, z);
+    for (let i = 0; i < 6; i++) b.lamp(-24 + i * 9.4, .05, -8.3, 3.4); for (let i = 0; i < 12; i++) if (Math.abs(-27 + i * 5 - 28) > 4) b.bush(-27 + i * 5, .05, -8.6, 1.5);
+    return [sign('HAVAALANI', 6.4, 1, x0, 3.9, -3.7, { bg: '#c8102e' })];
+  },
+  bos(b, t) { // satılık rıhtım
+    b.box(.14, 1.9, .14, 0x6d757b, -1.6, .1, 1.6).box(.14, 1.9, .14, 0x6d757b, 1.6, .1, 1.6).box(4.4, 1.7, .1, 0xffffff, 0, 1.4, 1.68);
+    for (let i = 0; i < 7; i++) b.cyl(.03, .2, .5, 0xe8641c, -4.5 + i * 1.5, .1, 3.6, 12).box(.44, .05, .44, 0xe8641c, -4.5 + i * 1.5, .06, 3.6); for (let i = 0; i < 3; i++) b.box(1.8, .5, .5, 0xc9c5ba, 3 + (i % 2) * .4, .06 + i * .5, -2);
+    return [sign('SATILIK', 4, 1.4, 0, 2.25, 1.75, { bg: '#e63946' })];
+  },
   arsa(b) {
     b.slab(9.4, 9.4, .12, 0x9ccc65, 0, 0, 0, .9).slab(6.6, 6.6, .15, 0xc9a26d, 0, 0, 0, 1.2);
     for (let i = 0; i < 12; i++) b.ball(.12 + b.rnd() * .16, 0xb59363, -3 + b.rnd() * 6, .16, -3 + b.rnd() * 6, .5, 0);

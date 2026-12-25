@@ -13,7 +13,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
-<link rel="stylesheet" href="css/game.css?v=23">
+<link rel="stylesheet" href="css/game.css?v=24">
 <script type="importmap">{"imports":{"three":"./vendor/three/three.module.min.js","three/addons/":"./vendor/three/addons/"}}</script>
 </head>
 <body>
@@ -23,9 +23,11 @@
 <header id="hud">
   <div class="money"><b id="money">₺0</b><small id="rate">₺0/sn</small></div>
   <button class="lvl" id="lvl" aria-label="Patron seviyesi"><i id="lvlRing"></i><span id="lvlNo">1</span></button>
-  <button id="cine" aria-label="Manzara modu">🎬</button><div class="side"><span class="pill star" id="stars" hidden></span><span class="pill boost" id="boost" hidden></span></div>
+  <button id="cine" aria-label="Manzara modu">🎬</button><div class="side"><span class="pill star" id="stars" hidden></span><span class="pill boost" id="boost" hidden></span><span class="pill ev" id="evp" hidden></span><button class="pill rkp" id="rakip" hidden></button></div>
 </header>
 <button id="mission"><i id="mIcon">🎯</i><span><b id="mText"></b><em><u id="mBar"></u></em></span><strong id="mRew"></strong></button>
+
+<button id="olay" hidden></button>
 
 <nav id="bar">
   <button data-tab="biz"><i>🏢</i>İşletmeler<sup hidden></sup></button>
@@ -39,6 +41,6 @@
 <div id="toasts"></div>
 <div id="modal" hidden><div id="modalIn"></div></div>
 <div id="load"><h1>PATRON <span>OL</span></h1><p id="loadT">Şehir kuruluyor</p><em><u id="loadB"></u></em></div>
-<script type="module" src="js/main.js?v=23"></script>
+<script type="module" src="js/main.js?v=24"></script>
 </body>
 </html>

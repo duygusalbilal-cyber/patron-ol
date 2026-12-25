@@ -8,9 +8,11 @@ export async function loadEngine() {
   const g = {
     x, S, meta: { mission: 0, day: '', streak: 0, sound: true, sky: 'auto', seen: 0 },
     lv: i => S[16 + i * 4], man: i => S[17 + i * 4], prog: i => S[18 + i * 4], pend: i => S[19 + i * 4], res: j => S[80 + j],
-    totalLv: () => { let t = 0; for (let i = 0; i < 10; i++) t += g.lv(i); return t; },
-    managers: () => { let t = 0; for (let i = 0; i < 10; i++) t += g.man(i); return t; },
+    totalLv: () => { let t = 0; for (let i = 0; i < 12; i++) t += g.lv(i); return t; },
+    managers: () => { let t = 0; for (let i = 0; i < 12; i++) t += g.man(i); return t; },
     away: 0, migrated: false,
+    valid: d => !!d && Array.isArray(d.s) && d.s.length === n && d.s.every(Number.isFinite) && d.s[0] === S[0],
+    restore(d) { g.save = () => {}; localStorage.setItem(KEY, JSON.stringify({ s: d.s, t: Date.now(), meta: d.meta || {} })); location.reload(); },
     save() { try { localStorage.setItem(KEY, JSON.stringify({ s: [...S], t: Date.now(), meta: g.meta })); } catch {} },
     wipe() { try { localStorage.removeItem(KEY); localStorage.removeItem(OLD); } catch {} x.reset_all(); Object.assign(g.meta, { mission: 0, day: '', streak: 0 }); },
   };

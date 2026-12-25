@@ -1,10 +1,10 @@
 // Doğa: dokular, yapraklı ağaçlar, rüzgârda sallanan çim, deniz, gökyüzü, bulutlar, martılar.
 import * as T from 'three';
-import { mergeGeometries } from './vendor-utils.js?v=23';
+import { mergeGeometries } from './vendor-utils.js?v=24';
 
 export const U = { // bütün malzemelerin paylaştığı değerler
   uDet: { value: null }, uTime: { value: 0 }, uNight: { value: 0 }, uSun: { value: new T.Vector3(-.42, .76, .49).normalize() },
-  uHor: { value: new T.Color(0xcfe6f2) }, uZen: { value: new T.Color(0x2f78c4) }, uGlow: { value: new T.Color(0xfff0d0) }, uCover: { value: .5 }, uShip: { value: Array.from({ length: 7 }, () => new T.Vector4(0, 9999, 0, 1)) }, uShipL: { value: Array.from({ length: 7 }, () => new T.Vector3(1, 1, 0)) },
+  uHor: { value: new T.Color(0xcfe6f2) }, uZen: { value: new T.Color(0x2f78c4) }, uGlow: { value: new T.Color(0xfff0d0) }, uCover: { value: .5 }, uCim: { value: new T.Vector3(1, 1, 1) }, uKar: { value: 0 }, uShip: { value: Array.from({ length: 7 }, () => new T.Vector4(0, 9999, 0, 1)) }, uShipL: { value: Array.from({ length: 7 }, () => new T.Vector3(1, 1, 0)) },
 };
 const M = new T.Matrix4(), Q = new T.Quaternion(), P = new T.Vector3(), S = new T.Vector3(), UP = new T.Vector3(0, 1, 0), C = new T.Color();
 
@@ -17,7 +17,7 @@ export async function loadTextures(onStep) {
 
 // Bulut gölgesi: şehir, ağaç, çim ve denizde aynı desen kayar
 export const CLOUD_FN = `
-  uniform highp sampler2DArray uDet; uniform float uTime, uNight;
+  uniform highp sampler2DArray uDet; uniform float uTime, uNight, uKar; uniform vec3 uCim;
   float cloudShade(vec2 p){ vec2 q = p*.0062 + uTime*vec2(.0016,.0007); float c = texture(uDet, vec3(q, 8.)).b*.65 + texture(uDet, vec3(q*2.3+.37, 8.)).b*.35; return 1. - smoothstep(.54,.74,c)*.36*(1.-uNight); }`;
 const bind = sh => { for (const k in U) sh.uniforms[k] = U[k]; };
 
@@ -38,12 +38,13 @@ export function detailMaterial(mat) {
         if (sf > 2.5 && sf < 3.5) {
           vec4 big = texture(uDet, vec3(vWP.xz * .031, 3.)), mid = texture(uDet, vec3(vWP.zx * .11 + .3, 3.));
           float dry = smoothstep(.5, .85, big.a * .6 + mid.a * .5);
-          diffuseColor.rgb = mix(diffuseColor.rgb * vec3(.56,.68,.42), vec3(.34,.33,.1), dry * .45) * (det.b * 1.45 + .32) * (.72 + big.a * .55);
+          diffuseColor.rgb = mix(diffuseColor.rgb * vec3(.56,.68,.42), vec3(.34,.33,.1), dry * .45) * (det.b * 1.45 + .32) * (.72 + big.a * .55) * uCim;
         } else if (sf < 6.5) diffuseColor.rgb *= mix(1., det.b * 2., sf < .5 ? .8 : 1.) * (.93 + texture(uDet, vec3(vWP.xz * .04 + vWP.y * .05, 0.)).a * .09);
         if (sf < .5 && an.y < .5) { // sıvada yağmur izleri, köşelerde kir, daha doğal renk
           float st = texture(uDet, vec3(duv.x * .55, duv.y * .035, 0.)).b, gr = texture(uDet, vec3(duv * .09, 8.)).b; float lm = dot(diffuseColor.rgb, vec3(.3,.59,.11)); diffuseColor.rgb = mix(vec3(lm), diffuseColor.rgb, .8) * mix(vec3(1.), vec3(.86,.83,.78), smoothstep(.45,.62,st) * .55 + smoothstep(.55,.9,gr) * .4); }
         if (sf < .5 && an.y > .5) diffuseColor.rgb *= .8 + .3 * texture(uDet, vec3(vWP.xz * .13, 8.)).b;
-        if (sf > .5 && sf < 1.5) diffuseColor.rgb *= .8 + .32 * texture(uDet, vec3(vWP.xz * .035, 8.)).b;`)
+        if (sf > .5 && sf < 1.5) diffuseColor.rgb *= .8 + .32 * texture(uDet, vec3(vWP.xz * .035, 8.)).b;
+        if (uKar > .01 && vON.y > .45) { float kn = texture(uDet, vec3(vWP.xz * .06, 8.)).b * .6 + texture(uDet, vec3(vWP.zx * .31, 0.)).b * .4, ko = sf > .5 && sf < 1.5 ? .22 : sf > 1.5 && sf < 2.5 ? .5 : sf > 3.5 && sf < 4.5 ? .62 : sf > 6.5 ? .35 : 1.; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.84,.89,.95) * (.88 + det.b * .22), uKar * ko * smoothstep(.72 - ko * .52, .9 - ko * .5, kn)); }`)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = sf > 2.5 && sf < 3.5 ? .95 : clamp(roughnessFactor * (det.a + .12), .2, 1.);')
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nvec2 dn = (det.rg * 2. - 1.) * str; normal = normalize(normal + mat3(viewMatrix) * (tT * dn.x + tB * dn.y) * .85);')
       .replace('#include <opaque_fragment>', 'outgoingLight *= cloudShade(vWP.xz);\n#include <opaque_fragment>');
@@ -103,7 +104,7 @@ function foliageMaterial(map, coverage = true) {
       transformed.xz += vec2(sw, sw*.6) * aWind; vWP = (instanceMatrix * vec4(transformed,1.)).xyz;`);
     sh.fragmentShader = `varying vec3 vWP; ${CLOUD_FN}\n uniform vec3 uSun;\n` + sh.fragmentShader
       .replace('#include <normal_fragment_begin>', T.ShaderChunk.normal_fragment_begin.replace('gl_FrontFacing ? 1.0 : - 1.0', '1.0'))
-      .replace('#include <map_fragment>', '#include <map_fragment>\n float lum = sampledDiffuseColor.g; diffuseColor.rgb *= mix(vec3(1.15,1.25,.95), vec3(1.75,1.7,1.3), lum);')
+      .replace('#include <map_fragment>', '#include <map_fragment>\n float lum = sampledDiffuseColor.g; diffuseColor.rgb *= mix(vec3(1.15,1.25,.95), vec3(1.75,1.7,1.3), lum); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.86,.9,.96), uKar * .45 * smoothstep(.35, .8, lum));')
       .replace('#include <opaque_fragment>', `float back = pow(max(0., dot(normalize(vViewPosition), mat3(viewMatrix) * -uSun)), 2.); outgoingLight += diffuseColor.rgb * vec3(.95,1.,.5) * (back*.5 + .07) * (1.-uNight);
         outgoingLight *= cloudShade(vWP.xz);\n#include <opaque_fragment>`);
   };
@@ -152,7 +153,7 @@ export class Grass {
     const m = new T.MeshStandardMaterial({ side: T.DoubleSide, roughness: .85, envMapIntensity: .4 });
     m.onBeforeCompile = sh => { bind(sh); sh.vertexShader = 'attribute float aH; uniform float uTime; varying float vH; varying vec3 vWP;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
         vec3 ip = instanceMatrix[3].xyz; float w = sin(uTime*1.4 + ip.x*.35 + ip.z*.25)*.05 + sin(uTime*3.7 + ip.x*2.)*.015; transformed.x += w*aH; transformed.z += w*.6*aH; vH = aH; vWP = ip;`);
-      sh.fragmentShader = `varying float vH; varying vec3 vWP; ${CLOUD_FN}\n` + sh.fragmentShader.replace('#include <normal_fragment_begin>', T.ShaderChunk.normal_fragment_begin.replace('gl_FrontFacing ? 1.0 : - 1.0', '1.0')).replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= .5 + vH*.85;').replace('#include <opaque_fragment>', 'outgoingLight *= cloudShade(vWP.xz);\n#include <opaque_fragment>'); };
+      sh.fragmentShader = `varying float vH; varying vec3 vWP; ${CLOUD_FN}\n` + sh.fragmentShader.replace('#include <normal_fragment_begin>', T.ShaderChunk.normal_fragment_begin.replace('gl_FrontFacing ? 1.0 : - 1.0', '1.0')).replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= (.5 + vH*.85) * uCim; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.82,.87,.93), uKar * (.45 + vH*.5));').replace('#include <opaque_fragment>', 'outgoingLight *= cloudShade(vWP.xz);\n#include <opaque_fragment>'); };
     let s = 77; const r = () => (s = s * 16807 % 2147483647) / 2147483647, pts = []; for (const [x, z, w, d, ex, q] of areas) { const n = Math.round(w * d * q); for (let i = 0; i < n; i++) { const px = (r() - .5) * w, pz = (r() - .5) * d; if (!ex || !ex(px, pz)) pts.push([x + px, z + pz]); } } for (let i = pts.length - 1; i > 0; i--) { const j = r() * (i + 1) | 0;[pts[i], pts[j]] = [pts[j], pts[i]]; }
     this.total = pts.length; const im = this.mesh = new T.InstancedMesh(g, m, pts.length); im.frustumCulled = false; im.receiveShadow = true; im.renderOrder = 3; const c1 = new T.Color(0x55842b), c2 = new T.Color(0x8fa93f), fl = [0xffffff, 0xf7d84a, 0xe86a8a, 0xb58be8];
     pts.forEach(([x, z], i) => { const h = r(), f = i % 23 === 0; im.setMatrixAt(i, M.compose(P.set(x, .02, z), Q.setFromAxisAngle(UP, h * 6.3), S.set(f ? .9 : 1.1 + h * .5, .8 + r() * .8, f ? .9 : 1.1 + h * .5))); im.setColorAt(i, f ? C.set(fl[i / 23 % 4 | 0]) : C.copy(c1).lerp(c2, r() * .8)); }); scene.add(im);
@@ -189,7 +190,7 @@ export function makeSea(half) {
     fragmentShader: `${CLOUD_FN} ${SKY_FN} varying vec3 w; uniform vec2 uHalf; uniform vec4 uShip[7]; uniform vec3 uShipL[7];
       vec4 wt(vec2 p){ return texture(uDet, vec3(p, 7.)); }
       void main(){
-        vec2 p = w.xz; vec2 q = abs(p) - uHalf; float d = length(max(q,0.)) + min(max(q.x,q.y),0.) - 15.;
+        vec2 p = w.xz; vec2 q = abs(p) - uHalf; float d = length(max(q,0.)) + min(max(q.x,q.y),0.) - 15.; vec2 q1 = abs(p - vec2(53.,-13.)) - vec2(8.,13.), q2 = abs(p - vec2(0.,68.)) - vec2(32.,9.); d = min(d, 2.2 + min(length(max(q1,0.)), length(max(q2,0.))));
         vec3 vd = cameraPosition - w; float dist = length(vd); vd /= dist; float t = uTime;
         // dört ölçekte dalga
         vec2 n = (wt(p*.021 + t*vec2(.0045,.003)).rg - .5)*1.15 + (wt(p.yx*.047 - t*vec2(.008,-.005)).rg - .5)*.95;

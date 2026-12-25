@@ -5,13 +5,15 @@
 #include <cstdio>
 int main(int argc, char**) {
     reset_all();
-    assert(S[MONEY] == 150 && buy(0, 1) && S[MONEY] == 50 && !buy(0, 1) && !buy(-1, 1) && !buy(10, 1) && !buy(0, -5));
+    assert(S[MONEY] == 150 && buy(0, 1) && S[MONEY] == 50 && !buy(0, 1) && !buy(-1, 1) && !buy(12, 1) && !buy(0, -5));
     tick(1.6); assert(b(0, PEND) == 10); tick(50); assert(b(0, PEND) == 10);
     assert(collect(0) == 10 && collect(0) == 0);
     S[MONEY] = 1e4; int m = biz_max(0); assert(buy(0, m) && !buy(0, 1));
     S[MONEY] = 1e4; assert(hire(0) && !hire(0) && !hire(1) && rps() > 0);
     assert(offline_income(-1) == 0 && offline_income(NAN) == 0 && offline_income(1e9) == offline_income(offline_cap()));
     double q = rps(); boost(2, 60); assert(std::fabs(rps() - 2 * q) < 1e-6); tick(60); tick(1); assert(std::fabs(rps() - q) < 1e-6);
+    event(4, 30, 1); assert(std::fabs(rps() - 4 * q) < 1e-6 && offline_income(100) == std::floor(q * 100 * .5)); event(4, 30, 2); assert(std::fabs(rps() - q) < 1e-6); tick(60); assert(S[EV_T] == 0);
+    assert(!spend(-1) && !spend(1e300)); reputation(); assert(rps() > q * 1.029 && rps() < q * 1.031); S[REP] = 0;
     assert(!prestige()); S[CITY] = 4e11; assert(star_gain() == 20 && prestige() && S[STARS] == 20 && b(0, LV) == 0 && S[MONEY] == 150);
     // Denge: basit bir oyuncunun ilerleme süresi
     reset_all(); double t = 0, own[BIZ] = {}; double star = 0;

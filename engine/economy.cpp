@@ -8,7 +8,7 @@
 #endif
 
 namespace {
-constexpr int BIZ = 10, RES = 6;
+constexpr int BIZ = 12, RES = 6;
 struct Def { double cost, growth, rev, cycle; };
 constexpr Def D[BIZ] = {
     {100, 1.09, 10, 1.5},  // Market
@@ -21,6 +21,8 @@ constexpr Def D[BIZ] = {
     {260000000, 1.135, 1900000, 25},  // Banka
     {2200000000, 1.14, 13000000, 32},  // AVM
     {20000000000, 1.14, 95000000, 40},  // Holding kulesi
+    {12000000, 1.13, 135000, 18},  // Liman (fabrika ile otel arası)
+    {700000000, 1.137, 4600000, 28},  // Havaalanı (banka ile AVM arası)
 };
 struct RDef { double cost, growth; int max; };
 constexpr RDef R[RES] = {
@@ -32,7 +34,7 @@ constexpr RDef R[RES] = {
     {1e3, 6, 5},     // 5 Enerji: +20
 };
 // Kayıt düzeni: JS bu diziyi olduğu gibi localStorage'a yazar
-enum { VER, MONEY, CITY, TOTAL, ENERGY, XP, STARS, BOOST_T, BOOST_M, WORKS, COLLECTS, CITIES, B0 = 16, R0 = 80, N = 96 };
+enum { VER, MONEY, CITY, TOTAL, ENERGY, XP, STARS, BOOST_T, BOOST_M, WORKS, COLLECTS, CITIES, EV_M, EV_T, EV_B, REP, B0 = 16, R0 = 80, N = 96 };
 double S[N];
 enum { LV, MG, PR, PEND };
 double& b(int i, int f) { return S[B0 + i * 4 + f]; }
@@ -44,6 +46,8 @@ double mn(double a, double c) { return a < c ? a : c; }
 double mx(double a, double c) { return a > c ? a : c; }
 double disc() { return 1 - .03 * r(2); }
 void earn(double x) { S[MONEY] += x; S[CITY] += x; S[TOTAL] += x; }
+// Süreli olay: EV_B bit maskesindeki işletmelerin geliri EV_M ile çarpılır
+double ev(int i) { return S[EV_T] > 0 && ((int)S[EV_B] >> i & 1) ? S[EV_M] : 1; }
 int milestones(int lv) { return lv < 10 ? 0 : lv < 25 ? 1 : lv < 50 ? 2 : lv < 100 ? 3 : 4 + (lv - 100) / 50; }
 }
 
@@ -52,12 +56,12 @@ API int state_size() { return N; }
 API void reset_all() { for (double& x : S) x = 0; S[VER] = 2; S[MONEY] = 150; S[ENERGY] = 100; S[BOOST_M] = 1; }
 
 API double energy_max() { return 100 + 20 * r(5); }
-API double global_mult() { return (1 + .2 * r(0)) * (1 + .05 * S[STARS]) * (S[BOOST_T] > 0 ? S[BOOST_M] : 1); }
+API double global_mult() { return (1 + .2 * r(0)) * (1 + .05 * S[STARS]) * (1 + .03 * S[REP]) * (S[BOOST_T] > 0 ? S[BOOST_M] : 1); }
 API double biz_cycle(int i) { return okB(i) ? D[i].cycle * (1 - .05 * r(1)) : 1; }
 API double biz_rev(int i) {
     if (!okB(i)) return 0;
     int lv = (int)b(i, LV);
-    return D[i].rev * lv * ipow(2, milestones(lv)) * global_mult();
+    return D[i].rev * lv * ipow(2, milestones(lv)) * global_mult() * ev(i);
 }
 API int next_milestone(int lv) { return lv < 10 ? 10 : lv < 25 ? 25 : lv < 50 ? 50 : lv < 100 ? 100 : (lv / 50 + 1) * 50; }
 API double biz_cost(int i, int n) {
@@ -127,11 +131,14 @@ API int research(int j) {
 API double offline_cap() { return 3600 * (4 + 2 * r(4)); }
 API double offline_income(double sec) {
     if (!(sec > 0)) return 0;
-    double m = S[BOOST_T] > 0 ? S[BOOST_M] : 1;
-    return fl(rps() / m * mn(sec, offline_cap()) * (.5 + .1 * r(4)));
+    double m = S[BOOST_T] > 0 ? S[BOOST_M] : 1, t = S[EV_T]; S[EV_T] = 0; double q = rps(); S[EV_T] = t;
+    return fl(q / m * mn(sec, offline_cap()) * (.5 + .1 * r(4)));
 }
 API void add_money(double x) { if (x > 0 && x < 1e300) earn(x); }
 API void boost(double m, double sec) { S[BOOST_M] = m; S[BOOST_T] = mn(S[BOOST_T] + sec, 600); }
+API void event(double m, double sec, int mask) { if (m > 0 && sec > 0) { S[EV_M] = m; S[EV_T] = mn(sec, 600); S[EV_B] = mask; } }
+API int spend(double x) { if (!(x > 0) || x > S[MONEY]) return 0; S[MONEY] -= x; return 1; }
+API void reputation() { S[REP] = mn(30, S[REP] + 1); }   // rakibi geçince kalıcı +%3
 API double star_gain() { return S[CITY] < 1e11 ? 0 : fl(10 * __builtin_sqrt(S[CITY] / 1e11)); }
 API int prestige() {
     double g = star_gain();
@@ -139,7 +146,7 @@ API int prestige() {
     S[STARS] += g;
     S[CITIES]++;
     for (int i = B0; i < N; i++) S[i] = 0;
-    S[MONEY] = 150; S[CITY] = 0; S[BOOST_T] = 0; S[ENERGY] = energy_max();
+    S[MONEY] = 150; S[CITY] = 0; S[BOOST_T] = 0; S[EV_T] = 0; S[ENERGY] = energy_max();
     return 1;
 }
 API int level() { return 1 + (int)fl(__builtin_sqrt(S[XP] / 12)); }
@@ -161,4 +168,5 @@ API void tick(double dt) {
     }
     S[ENERGY] = mn(energy_max(), S[ENERGY] + dt * .6);
     if (S[BOOST_T] > 0) S[BOOST_T] = mx(0, S[BOOST_T] - dt);
+    if (S[EV_T] > 0) S[EV_T] = mx(0, S[EV_T] - dt);
 }
