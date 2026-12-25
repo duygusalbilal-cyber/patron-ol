@@ -1,7 +1,7 @@
 // Oyun akışı: motor (C++) ↔ şehir (three.js) ↔ arayüz
-import { loadEngine } from './engine.js?v=21';
-import { BIZ, LOTS, LOT_IS, LOT_UNI, RES, MISSIONS, fmt, tl, dur, tierOf } from './data.js?v=21';
-import { play, unlock, setSound } from './sound.js?v=21';
+import { loadEngine } from './engine.js?v=22';
+import { BIZ, LOTS, LOT_IS, LOT_UNI, RES, MISSIONS, fmt, tl, dur, tierOf } from './data.js?v=22';
+import { play, unlock, setSound } from './sound.js?v=22';
 
 const $ = id => document.getElementById(id), el = (h) => { const t = document.createElement('template'); t.innerHTML = h.trim(); return t.content.firstChild; };
 const today = (d = 0) => new Date(Date.now() - d * 864e5).toLocaleDateString('en-CA');
@@ -139,7 +139,7 @@ addEventListener('pagehide', () => g?.save());
   try { g = await loadEngine(); x = g.x; } catch (e) { console.error(e); $('loadT').textContent = 'Oyun motoru yüklenemedi. Bağlantını kontrol edip sayfayı yenile.'; return; }
   setSound(g.meta.sound);
   try {
-    const { World } = await import('./world.js?v=21'); const w = new World($('view'), LOTS, k => { $('loadB').style.width = k * 100 + '%'; }); await w.load(); world = w; w.mode = g.meta.sky;
+    const { World } = await import('./world.js?v=22'); const w = new World($('view'), LOTS, k => { $('loadB').style.width = k * 100 + '%'; }); await w.load(); world = w; w.mode = g.meta.sky;
     w.handlers.lot = pick; w.handlers.balloon = gift; w.handlers.empty = () => open(null); w.handlers.cine = () => ACT.cine(); if (g.meta.gfx) w.setQuality(g.meta.gfx); syncCity(false); w.update(.016);
   } catch (e) { console.error(e); world = null; $('tags').hidden = true; toast('3B şehir bu cihazda açılamadı; oyunu listeden oynayabilirsin.'); }
   window.__game = { g, world, syncCity, open, pick }; // tarayıcı sınamaları için

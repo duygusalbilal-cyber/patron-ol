@@ -1,10 +1,11 @@
 // 3B şehir: zemin, trafik, yayalar, deniz, gece-gündüz, kamera ve efektler.
 import * as T from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { Builder } from './build.js?v=21';
-import { makeBuilding, palm } from './buildings.js?v=21';
-import { mergeGeometries } from './vendor-utils.js?v=21';
-import { U, loadTextures, detailMaterial, Forest, Grass, makeSky, makeSea, Clouds, Billows, Gulls, islands } from './nature.js?v=21';
+import { Builder } from './build.js?v=22';
+import { makeBuilding, palm, home } from './buildings.js?v=22';
+import { makeShip, FLEET, makeCar, PAINT, Crowd } from './vehicles.js?v=22';
+import { mergeGeometries } from './vendor-utils.js?v=22';
+import { U, loadTextures, detailMaterial, Forest, Grass, makeSky, makeSea, Clouds, Billows, Gulls, islands } from './nature.js?v=22';
 
 const PITCH = 12.6, COLS = 5, ROWS = 6, HALF_ROAD = 1.3;
 const bx = c => (c - 2) * PITCH, bz = r => (r - 2.5) * PITCH;
@@ -38,15 +39,15 @@ export class World {
 
   async load() {
     const L = new GLTFLoader(), q = './assets/quaternius/public/glb/';
-    const files = { h1: q + 'buildings_pack_3/2Story_GableRoof_Mat.glb', h2: q + 'buildings_pack_3/2Story_Stairs_Mat.glb', h3: q + 'buildings_pack_3/3Story_Balcony_Mat.glb', h4: q + 'buildings_pack_3/2Story_Columns_Mat.glb', h5: q + 'buildings_pack_3/1Story_Sign_Mat.glb', suit: q + 'modular_men/Suit.glb', sedan: './assets/cars/sedan/sedan.glb', suv: './assets/cars/suv_luxury/suv_luxury.glb', taxi: './assets/cars/taxi/taxi.glb', van: './assets/cars/delivery/delivery.glb' };
+    const files = { suit: q + 'modular_men/Suit.glb' };
     const keys = Object.keys(files), out = {}; let n = 0;
-    await Promise.all(keys.map(async k => { try { out[k] = (await L.loadAsync(files[k])).scene; } catch (e) { console.warn('model yüklenemedi', k, e); } this.progress(++n / (keys.length + 3)); }));
+    await Promise.all(keys.map(async k => { try { out[k] = (await L.loadAsync(files[k])).scene; } catch (e) { console.warn('model yüklenemedi', k, e); } this.progress(++n / (keys.length + 7)); }));
     this.models = out;
-    await loadTextures(k => this.progress((n + k) / (n + 3)));
+    await loadTextures(k => this.progress((n + k * 4) / (n + 7)));
     this.#lights(); this.#materials(); this.forest = new Forest(this.scene);
     const step = () => new Promise(r => setTimeout(r));
-    this.#sea(); this.#city(); this.progress((n + 1) / (n + 3)); await step();
-    this.#traffic(); this.#people(); this.#effects(); this.progress((n + 2) / (n + 3)); await step();
+    this.#sea(); this.#city(); this.progress((n + 5) / (n + 7)); await step();
+    this.#traffic(); this.#people(); this.#effects(); this.progress((n + 6) / (n + 7)); await step();
     this.lots.forEach((l, i) => { const g = this.lotObj[i].group; g.position.set(bx(l.c), .1, bz(l.r)); this.scene.add(g); });
     this.forest.rebuild(); this.shadowDirty = true; this.progress(1);
   }
@@ -58,23 +59,39 @@ export class World {
     Object.assign(sun.shadow.camera, { left: -52, right: 52, top: 50, bottom: -50, near: 5, far: 190 });
     const sm = (devicePixelRatio || 1) >= 3 ? 4096 : 2048; sun.shadow.mapSize.set(sm, sm); sun.shadow.normalBias = .045; sun.shadow.bias = -.0004; s.add(sun, sun.target);
     // yansımalar için küçük gökyüzü
-    const es = new T.Scene(), g = new T.SphereGeometry(10, 24, 12), c = []; const p = g.attributes.position;
-    for (let i = 0; i < p.count; i++) { const y = p.getY(i) / 10; COL.set(y > 0 ? 0xdcebf4 : 0x77806a); if (y > 0) COL.lerp(new T.Color(0x3f86cc), Math.pow(y, .5)); if (y > .1 && Math.sin(i * 1.9) > .55) COL.lerp(new T.Color(0xffffff), .7); c.push(COL.r, COL.g, COL.b); }
-    g.setAttribute('color', new T.Float32BufferAttribute(c, 3)); es.add(new T.Mesh(g, new T.MeshBasicMaterial({ vertexColors: true, side: T.BackSide })));
-    const pm = new T.PMREMGenerator(this.renderer); s.environment = pm.fromScene(es, .02).texture; s.environmentIntensity = .55;
+    const es = new T.Scene(), sk = makeSky(); es.add(sk); const low = new T.Mesh(new T.CylinderGeometry(9, 9, 2.6, 40, 1, true), new T.MeshBasicMaterial({ color: 0x5d6660, side: T.BackSide })); low.position.y = -1.1; es.add(low); const fl = new T.Mesh(new T.CircleGeometry(9, 32).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ color: 0x6d7064 })); fl.position.y = -2.3; es.add(fl);
+    const pm = new T.PMREMGenerator(this.renderer); s.environment = pm.fromScene(es, 0, .1, 50).texture; s.environmentIntensity = .55;
   }
 
   #materials() {
     this.mat = detailMaterial(new T.MeshStandardMaterial({ vertexColors: true, roughness: .82, metalness: 0 }));
     const glass = this.glassMat = new T.MeshStandardMaterial({ vertexColors: true, roughness: .07, metalness: .35, envMapIntensity: 2.4 });
-    glass.onBeforeCompile = sh => {
-      sh.uniforms.uNight = this.uNight;
-      sh.vertexShader = 'attribute float aLit; varying float vLit;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvLit = aLit;');
-      sh.fragmentShader = 'uniform float uNight; varying float vLit;\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-        float on = step(.42, vLit) * smoothstep(vLit * .5, vLit * .5 + .25, uNight * 1.1);
-        vec3 warm = mix(vec3(1., .5, .14), vec3(1., .7, .32), fract(vLit * 13.));
-        totalEmissiveRadiance += vLit > .995 ? diffuseColor.rgb * (.35 + uNight * 1.3) : warm * on * .72;`);
+    glass.onBeforeCompile = sh => { // aLit: 0 düz koyu cam (araç), 0-0.995 arkasında oda olan pencere, 1 ışık kaynağı
+      for (const k of ['uNight', 'uDet', 'uHor', 'uZen', 'uTime']) sh.uniforms[k] = U[k];
+      sh.vertexShader = 'attribute float aLit; varying float vLit; varying vec3 vWP, vWN;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+        vLit = aLit; vec4 wp4 = vec4(position,1.); vec3 wn = normal;
+        #ifdef USE_INSTANCING
+          wp4 = instanceMatrix * wp4; wn = mat3(instanceMatrix) * wn;
+        #endif
+        vWP = (modelMatrix * wp4).xyz; vWN = mat3(modelMatrix) * wn;`);
+      sh.fragmentShader = `uniform float uNight, uTime; uniform vec3 uHor, uZen; uniform highp sampler2DArray uDet; varying float vLit; varying vec3 vWP, vWN;
+        float h3(vec3 p){ p = fract(p*vec3(.1031,.1030,.0973)); p += dot(p, p.yzx + 33.33); return fract((p.x+p.y)*p.z); }
+        vec3 room(vec3 ro, vec3 rd, float id, out float lum){ vec3 sz = vec3(1.25,1.02,1.25), q = ro/sz, d = rd/sz, c = floor(q + d*.002), t = (c + step(vec3(0.), d) - q)/(d + vec3(1e-5)*sign(d+1e-6)); float m = min(t.x, min(t.y, t.z)); vec3 hp = q + d*m - c; float h = h3(c + floor(id*97.)); vec3 w = mix(vec3(.62,.55,.45), vec3(.5,.56,.6), h), col;
+          if (m == t.y) col = d.y > 0. ? vec3(.8) * (1. + 2.5*smoothstep(.16,.08,length(hp.xz-.5))) : mix(vec3(.3,.2,.12), vec3(.38,.36,.33), step(.5,h)); else { col = w; vec2 uv = m == t.x ? hp.zy : hp.xy; if (uv.y < .36 && abs(uv.x-.5) < .33) col = mix(vec3(.22,.14,.09), vec3(.2,.26,.33), step(.4, fract(h*7.))); if (uv.y > .5 && uv.y < .76 && abs(uv.x-.5) < .16) col = vec3(.25,.35,.4) + .3*fract(h*13.); }
+          lum = 1. - m*.25; return col * clamp(1.15 - m*.42, .25, 1.); }
+        \n` + sh.fragmentShader
+        .replace('#include <color_fragment>', `#include <color_fragment>
+          float rl = 0.; vec3 rm = vec3(0.); bool isRoom = vLit > .001 && vLit < .995;
+          if (isRoom) { rm = room(vWP, normalize(vWP - cameraPosition), vLit, rl); float bl = fract(vLit*31.); vec3 cu = mix(vec3(.75,.72,.66), vec3(.6,.55,.47), fract(vLit*53.)); vec2 bu = abs(vWN.z) > abs(vWN.x) ? vWP.xy : vWP.zy; if (bl > .72) rm = mix(rm, cu*(.72 + .28*sin(bu.y*90.)), .92); else if (bl > .5) rm = mix(rm, cu*(.75 + .25*sin(bu.x*60.)), .8*smoothstep(.35,.5,abs(fract(bu.x*1.1)-.5)+.08)); diffuseColor.rgb = rm * mix(.42, .07, uNight) * mix(vec3(1.), diffuseColor.rgb*2.4, .35); }`)
+        .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+          float on = step(.42, vLit) * smoothstep(vLit * .5, vLit * .5 + .25, uNight * 1.1); vec3 warm = mix(vec3(1., .62, .28), vec3(1., .82, .55), fract(vLit * 13.));
+          totalEmissiveRadiance += vLit > .995 ? diffuseColor.rgb * (.3 + uNight * 1.5) : isRoom ? rm * warm * on * 1.5 : vec3(0.);`)
+        .replace('#include <opaque_fragment>', `if (vLit < .995) { vec3 vd = normalize(vWP - cameraPosition), wn = normalize(vWN), rr = reflect(vd, wn); float fr = .2 + .8*pow(1. - abs(dot(vd, wn)), 3.);
+            vec3 sk = mix(uHor*1.05, uZen*1.25, clamp(rr.y*1.1 + .25, 0., 1.)); vec2 cq = (rr.xz/(abs(rr.y)+.35))*.09 + vWP.xz*.0035 + vWP.y*.004 + uTime*.0006; sk = mix(sk, vec3(1.), smoothstep(.5,.72,texture(uDet, vec3(cq,8.)).b)*.75*(1.-uNight)); sk *= mix(.55, 1., smoothstep(-.35,.15,rr.y));
+            outgoingLight = outgoingLight*(1.-fr*.55) + sk*fr*(vLit < .001 ? .42 : .62); }\n#include <opaque_fragment>`);
     };
+    glass.roughness = .04; glass.metalness = .1; glass.envMapIntensity = 1.9;
+    this.paintMat = new T.MeshPhysicalMaterial({ roughness: .38, metalness: .25, clearcoat: 1, clearcoatRoughness: .06, envMapIntensity: 1.5 }); this.trimMat = new T.MeshStandardMaterial({ vertexColors: true, roughness: .45, metalness: .25, envMapIntensity: 1.1 });
     this.signCache = new Map();
   }
 
@@ -132,7 +149,7 @@ export class World {
     // sahil
     const HW = W / 2 + 4.6, HD = D / 2 + 4.6;
     for (let i = 0; i < 118; i++) { const k = i / 118 * 4, s = Math.floor(k), u = (k - s - .5) * 2, x = s === 0 ? u * HW * .93 : s === 1 ? HW : s === 2 ? -u * HW * .93 : -HW, z = s === 0 ? HD : s === 1 ? -u * HD * .93 : s === 2 ? -HD : u * HD * .93; if (i % 5 === 2) palm(b, x, z, 1.05 + b.rnd() * .3, -.1); else if (i % 5 === 4) b.bush(x, -.1, z, 1.7, [0xff6f91, 0xffd23f, 0xffffff][i % 3]); else b.tree(x + b.rnd() - .5, -.1, z + b.rnd() - .5, 1.05 + b.rnd() * .6, [0, 1, 0, 4, 3, 1, 4, 0, 2][i % 9]); }
-    for (let i = 0; i < 9; i++) { const x = -HW + 9 + i * 6.4, z = HD + 5.6; b.cyl(.04, .04, 1.5, 0xffffff, x, -.45, z, 6).put(PARA(), [0xe63946, 0x2d8bba, 0xffb020][i % 3], x, 1.1, z, 1, .45, 1).box(.5, .12, 1.3, 0xffffff, x + 1.2, -.42, z).box(.5, .12, 1.3, 0xffe08a, x - 1.2, -.42, z); }
+    for (let i = 0; i < 9; i++) { const x = -HW + 9 + i * 6.4, z = HD + 5.6; for (const [q, zz] of [[0, 0], [2.1, 1.3], [-1.9, 1.5]]) { const cl = [[0xc23b32, 0xf4efe4], [0x2b6a94, 0xf4efe4], [0xd99a2b, 0xf4efe4], [0xf4efe4, 0xf4efe4]][(i + (q > 0) + (q < 0) * 2) % 4]; b.parasol(x + q, -.48, z + zz, .62, cl[0], cl[1], .8).lounger(x + q + .42, -.48, z + zz + .1, .2).lounger(x + q - .42, -.48, z + zz + .15, -.15); if ((i + q) % 2) b.box(.24, .008, .5, [0x3d84a8, 0xd97b52, 0xe7d9a8][i % 3], x + q + .95, -.475, z + zz + .5, .5); } }
     // iskele
     for (let i = 0; i < 12; i++) b.box(1.1, .14, 2.6, i % 2 ? 0xb07d4b : 0xa57243, HW + 3.5 + i * 1.12, -.35, 14); for (let i = 0; i < 5; i++) for (const s of [-1, 1]) b.cyl(.1, .1, 2, 0x7a5636, HW + 4 + i * 3, -1.7, 14 + s * 1.2, 6);
     this.towers = [];
@@ -142,25 +159,25 @@ export class World {
       const x = bx(c), z = bz(r); b.at(x, .1, z);
       if (kind === 'ev') {
         b.slab(9.4, 9.4, .06, 0x8fc863, 0, 0, 0, .9); b.at(0, 0, 0);
-        for (const [dx, dz, ry] of [[-2.3, -2.3, 0], [2.3, -2.3, 0], [-2.3, 2.1, 0], [2.3, 2.1, 0]]) { const k = hs++, m = this.models['h' + (1 + k % 5)]; this.#bake(b, m, { x: x + dx, y: .16, z: z + dz, ry, w: 3.7, tint: tint[(k * 5 + c) % 6] }); }
+        for (const [dx, dz] of [[-2.35, -2.35], [2.35, -2.35], [-2.35, 2.15], [2.35, 2.15]]) home(b, x + dx, z + dz, hs++ * 5 + c);
         b.at(x, .1, z).tree(0, .05, 4, .8).tree(4.1, .05, 0, .75, 1).tree(-4.1, .05, 0, .8, 3).tree(0, .05, 0, .9, 2).bush(4, .05, 4, 1, 0xffd23f).bush(-4, .05, 4.1, 1, 0xff6f91);
       } else if (kind === 'park') {
         b.slab(9.4, 9.4, .06, 0x7fc455, 0, 0, 0, .9).box(1.1, .02, 9.2, 0xe8d6b0, 0, .06, 0).box(9.2, .02, 1.1, 0xe8d6b0, 0, .06, 0).cyl(1.9, 1.9, .03, 0xe8d6b0, 0, .06, 0, 28).cyl(1.25, 1.35, .35, 0xf2ede2, 0, .06, 0, 24).cyl(1.1, 1.1, .04, 0x5bc8e8, 0, .39, 0, 24).cyl(.14, .22, 1, 0xf2ede2, 0, .3, 0).cyl(.55, .2, .16, 0xf2ede2, 0, 1.2, 0, 16);
         for (let i = 0; i < 11; i++) { const a = i * 2.4, q = 2.7 + b.rnd() * 1.6, tx = clamp(Math.cos(a) * q * 1.2, -4.1, 4.1), tz = clamp(Math.sin(a) * q * 1.2, -4.1, 4.1); if (Math.abs(tx) > .9 && Math.abs(tz) > .9) b.tree(tx, .05, tz, .85 + b.rnd() * .4, i % 5); }
         for (const [dx, dz] of [[1.8, 2.6], [-2.6, 1.1], [2.6, -1.1]]) b.box(1.1, .08, .36, 0x9a6a42, dx, .36, dz).box(1.1, .3, .06, 0x9a6a42, dx, .44, dz - .18).box(.08, .3, .3, 0x444444, dx - .4, .06, dz).box(.08, .3, .3, 0x444444, dx + .4, .06, dz);
       } else if (kind === 'lunapark') {
-        b.slab(9.4, 9.4, .06, 0xf0d9b5, 0, 0, 0, .9); for (let i = 0; i < 4; i++) { const cx = -3.4 + i * 2.1; b.cyl(.75, .75, 1.1, 0xffffff, cx, .06, 3.4, 10).put(PARA(), [0xe63946, 0x2d8bba, 0xffb020, 0x35a35c][i], cx, 1.15, 3.4, 1, .8, 1); }
+        b.slab(9.4, 9.4, .06, 0xf0d9b5, 0, 0, 0, .9); for (let i = 0; i < 4; i++) { const cx = -3.4 + i * 2.1; b.box(1.1, .5, .8, 0x7a5a3c, cx, .06, 3.3).box(1.14, .04, .84, 0xd9cdb8, cx, .56, 3.3).box(1, .8, .06, 0x5f4731, cx, .06, 2.92); for (const s of [-.5, .5]) b.box(.03, 1.1, .03, 0xe8e6df, cx + s, .06, 3.68); b.awning(1.2, [0xb3352c, 0x2b6a94, 0xc98a24, 0x3f7a4d][i], 0xf4efe4, cx, 1.2, 2.95, 'z', .85); }
         b.tree(4, .05, -4, .9, 3).tree(-4, .05, -4, .9, 3);
-        const f = new Builder(9), cc = [0xe63946, 0xffb020, 0x2d8bba, 0x35a35c, 0xff6f91, 0x7b2ff7]; f.torus(3.7, .11, 0xffffff, 0, 0, .35).torus(3.7, .11, 0xffffff, 0, 0, -.35).torus(1.2, .08, 0xe63946, 0, 0, 0);
-        for (let i = 0; i < 12; i++) { const a = i * Math.PI / 6; f.put(new T.BoxGeometry(1, 1, 1), 0xf6f1e4, Math.cos(a) * 1.85, Math.sin(a) * 1.85, 0, 3.7, .08, .08, 0, 0, a).box(.62, .55, .62, cc[i % 6], Math.cos(a) * 3.7, Math.sin(a) * 3.7 - .3, 0).glow(.09, 0xffe2a0, Math.cos(a) * 3.7, Math.sin(a) * 3.7, .5); }
+        const f = new Builder(9), cc = [0xe63946, 0xffb020, 0x2d8bba, 0x35a35c, 0xff6f91, 0x7b2ff7]; f.surf = 7; f.torus(3.7, .05, 0xf2f4f5, 0, 0, .3).torus(3.7, .05, 0xf2f4f5, 0, 0, -.3).torus(3.3, .03, 0xf2f4f5, 0, 0, .3).torus(3.3, .03, 0xf2f4f5, 0, 0, -.3).pipe(.16, .9, 0xdfe4e7, 0, 0, 0, 'z', 16);
+        for (let i = 0; i < 12; i++) { const a = i * Math.PI / 6; for (const zz of [-.3, .3]) f.put(new T.BoxGeometry(1, 1, 1), 0xe6eaec, Math.cos(a) * 1.85, Math.sin(a) * 1.85, zz, 3.7, .03, .03, 0, 0, a); f.pipe(.02, .6, 0xe6eaec, Math.cos(a) * 3.7, Math.sin(a) * 3.7, 0, 'z', 6).ball(.3, [0xf2f4f5, 0x9fb6c4][i % 2], Math.cos(a) * 3.7, Math.sin(a) * 3.7, 0, .95, 2).put(new T.CylinderGeometry(.305, .305, .22, 18), 0x22343f, Math.cos(a) * 3.7, Math.sin(a) * 3.7 + .04, 0, 1, 1, 1, 0, 0, 0, 0).glow(.035, 0xffe2a0, Math.cos(a) * 3.76, Math.sin(a) * 3.76, .34).glow(.03, 0xffe2a0, Math.cos(a) * 2.2, Math.sin(a) * 2.2, .34); }
         this.wheel = this.#mesh(f.finish()); this.wheel.position.set(x - .3, 4.6, z - 1); this.wheel.rotation.y = .5; this.scene.add(this.wheel);
-        for (const s of [-1, 1]) b.put(new T.BoxGeometry(1, 1, 1), 0x4a6075, -.3 + s * 1.15 - Math.sin(.5) * 0, 2.3, -1, .16, 4.8, .16, .5, 0, s * .46);
+        for (const s of [-1, 1]) b.put(new T.BoxGeometry(1, 1, 1), 0xe6eaec, -.3 + s * 1.15 - Math.sin(.5) * 0, 2.3, -1, .16, 4.8, .16, .5, 0, s * .46);
       } else {
         b.slab(9.4, 9.4, .06, 0x9acb6b, 0, 0, 0, .9).slab(7, 7, .08, 0xdad5c8, 0, 0, 0, .8); for (const [tx, tz, k] of [[4, 4, 0], [-4, 4, 1], [4, -3.9, 0], [4, 1, 4], [.4, 4.1, 3]]) b.tree(tx, .05, tz, .85, k);
         const f = new Builder(c * 7 + r * 3 + 2), pal = [[0xe7ddc9, 0xffffff, 0x5f93b4], [0x31506b, 0xdfe8ef, 0x59a5d0], [0xc97b5a, 0xfff0d8, 0x6f9db5], [0xd9e2e8, 0x3d5a73, 0x4f8fb8], [0xf3cf9b, 0xffffff, 0x6aa4bd]], p = pal[(c * 2 + r) % 5], q = pal[(c + r * 2 + 1) % 5];
         const fl = 11 + (c * 5 + r * 3) % 8, f2 = 6 + (c + r) % 4;
-        f.box(5, 1.3, 5, 0x55606c, -1, .1, -1).mass(4.4, fl * .95, 4.4, -1, 1.4, -1, { wall: p[0], trim: p[1], glass: p[2], floors: fl, cols: 4, colsD: 4, band: fl % 2 === 0, sill: false }).box(4.7, .3, 4.7, p[1], -1, 1.4 + fl * .95, -1).mass(2.4, 1.2, 2.4, -1, 1.7 + fl * .95, -1, { wall: p[0], floors: 1, sill: false }).cyl(.04, .07, 2, 0xdddddd, -1, 2.9 + fl * .95, -1).glow(.11, 0xff3b30, -1, 4.9 + fl * .95, -1);
-        f.mass(2.6, f2 * .95, 2.8, 2.4, .1, 1.6, { wall: q[0], trim: q[1], glass: q[2], floors: f2, cols: 2, colsD: 2, sill: false }).box(2.9, .22, 3.1, q[1], 2.4, .1 + f2 * .95, 1.6).ac(2.3, .3 + f2 * .95, 1.4);
+        f.box(5, 1.3, 5, 0x55606c, -1, .1, -1).mass(4.4, fl * .95, 4.4, -1, 1.4, -1, { wall: p[0], trim: p[1], glass: p[2], floors: fl, cols: 4, colsD: 4, band: fl % 2 === 0, sill: false }).box(4.7, .3, 4.7, p[1], -1, 1.4 + fl * .95, -1).roofKit(4.6, 4.6, 1.7 + fl * .95, -1, -1, { c: p[1] }).cyl(.015, .03, 2.4, 0xdddddd, -1.6, 1.8 + fl * .95, -2).glow(.04, 0xff3b30, -1.6, 4.2 + fl * .95, -2); if (fl % 3 !== 1) for (let k = 2; k < fl; k++) f.balcony(.95, -1 + (k % 2 ? 1.1 : -1.1), 1.4 + k * .95, 1.2, 'z', { glass: fl % 2, c: p[1] });
+        f.mass(2.6, f2 * .95, 2.8, 2.4, .1, 1.6, { wall: q[0], trim: q[1], glass: q[2], floors: f2, cols: 2, colsD: 2, sill: false }).roofKit(2.8, 3, .1 + f2 * .95, 2.4, 1.6, { c: q[1], solar: false });
         const g = this.#mesh(f.finish()); g.position.set(x, .1, z); g.visible = false; this.scene.add(g); this.towers.push({ g, at, anim: 1 });
       }
       b.at(0, 0, 0);
@@ -183,20 +200,16 @@ export class World {
     const W = COLS * PITCH + 24.6, D = ROWS * PITCH + 24.6;
     const sea = this.sea = makeSea(new T.Vector2(W / 2 - 15, D / 2 - 15)); sea.position.y = -1.15; this.scene.add(sea);
     islands(this.scene, this.mat, this.forest);
-    this.boats = []; for (let i = 0; i < 5; i++) { const k = new Builder(30 + i), c = [0xffffff, 0xe63946, 0x2d8bba, 0xffb020, 0xffffff][i]; k.box(1.7, .7, 4, c, 0, -.2, 0).put(PRI(), c, 0, .15, 2.5, .7, .85, 1.7, 0, Math.PI / 2).box(1.4, .1, 3.6, 0xc99a62, 0, .5, -.1); if (i % 2) k.cyl(.06, .08, 5, 0xeeeeee, 0, .5, .2, 6).put(SAIL(), 0xffffff, .04, .9, .05, 1, 4.3, 2.2); else k.box(1.1, .8, 1.5, 0xffffff, 0, .6, -.4).pane(1.14, .4, 1.1, 0, .85, -.3, 0x3a6f95, .5); const g = this.#mesh(k.finish(), false); g.scale.setScalar(1.3); this.scene.add(g); this.boats.push({ g, a: i * 1.4, r: 62 + i * 7, v: (.018 + i * .003) * (i % 2 ? 1 : -1) }); }
+    this.boats = FLEET.map(([k, r, v, a], i) => { const s = makeShip(k), g = this.#mesh(s, false), sz = new T.Box3().setFromBufferAttribute(s.solid.attributes.position).getSize(new T.Vector3()); g.children.forEach((m, j) => { if (!j) m.material = this.shipMat ??= new T.MeshStandardMaterial({ vertexColors: true, roughness: .42, metalness: .05, envMapIntensity: 1.1, side: T.DoubleSide }); }); g.rotation.order = 'YXZ'; this.scene.add(g); U.uShipL.value[i].set(k === 'yuk' ? 52 : s.r * 2, k === 'yuk' ? 8 : k === 'vapur' ? 4.4 : s.r * .5, k === 'yuk' ? .55 : k === 'surat' ? 1.3 : k === 'yelkenli' ? .6 : .95); return { g, r, v, a, k }; });
   }
 
   #traffic() {
-    const S = .5; this.cars = []; this.carMesh = {};
-    const colors = ['sedan', 'suv', 'taxi', 'van'], N = 7;
-    for (const k of colors) {
-      const sc = this.models[k]; if (!sc) continue; sc.updateWorldMatrix(true, true); const list = []; let map;
-      sc.traverse(o => { if (o.isMesh) { const g = new T.BufferGeometry(); for (const a of ['position', 'normal', 'uv']) g.setAttribute(a, o.geometry.attributes[a].clone()); g.setIndex(o.geometry.index); g.applyMatrix4(o.matrixWorld); list.push(g); map ??= o.material.map; } });
-      const g = mergeGeometries(list); g.computeBoundingBox(); g.translate(0, -g.boundingBox.min.y, 0); g.scale(S, S, S);
-      const m = new T.InstancedMesh(g, new T.MeshStandardMaterial({ map, roughness: .35, metalness: .1 }), N); m.frustumCulled = false; this.scene.add(m); this.carMesh[k] = m;
-      for (let i = 0; i < N; i++) this.cars.push({ k, i, c: 0, r: 0, s: 0, v: 0, max: 3.2 + Math.random() * 1.6, x: 0, z: 0, dx: 1, dz: 0 });
+    this.cars = []; this.carMesh = {}; const fleet = { sedan: 8, hatch: 6, suv: 6, taxi: 4, van: 2, mini: 2, bus: 2 };
+    for (const k in fleet) {
+      const c = makeCar(k), N = fleet[k], ms = [[c.paint, this.paintMat], [c.solid, this.trimMat], [c.glass, this.glassMat]].map(([g, m]) => { const x = new T.InstancedMesh(g, m, N); x.frustumCulled = false; x.receiveShadow = m !== this.glassMat; this.scene.add(x); return x; });
+      this.carMesh[k] = Object.assign(ms, { L: c.L }); for (let i = 0; i < N; i++) { ms[0].setColorAt(i, COL.set(PAINT[k][i % PAINT[k].length])); this.cars.push({ k, i, L: c.L, c: 0, r: 0, s: 0, v: 0, max: (k === 'bus' ? 2.3 : 2.9) + Math.random() * 1.4, x: 0, z: 0, dx: 1, dz: 0 }); }
     }
-    this.cars.forEach((a, i) => { a.c = i % COLS; a.r = Math.floor(i * 1.37) % ROWS; a.s = (i * 17.3) % 1e3; });
+    this.cars.forEach((a, i) => { a.c = i * 3 % COLS; a.r = Math.floor(i * 1.37) % ROWS; a.s = (i * 17.3) % 1e3; });
     const plane = new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
     this.blob = new T.InstancedMesh(plane, new T.MeshBasicMaterial({ map: this.radial, color: 0, transparent: true, opacity: .5, depthWrite: false }), this.cars.length || 1); this.blob.frustumCulled = false;
     this.beamMat = new T.MeshBasicMaterial({ map: this.radial, color: 0xffe9b8, transparent: true, opacity: 0, depthWrite: false, blending: T.AdditiveBlending }); this.beam = new T.InstancedMesh(plane, this.beamMat, this.cars.length || 1); this.beam.frustumCulled = false; this.scene.add(this.blob, this.beam);
@@ -212,42 +225,32 @@ export class World {
     const cs = this.cars;
     for (const a of cs) {
       let lim = a.max;
-      for (const o of cs) { if (o === a) continue; const ex = o.x - a.x, ez = o.z - a.z; if (Math.abs(ex) > 3 || Math.abs(ez) > 3) continue; const f = ex * a.dx + ez * a.dz, l = Math.abs(ex * a.dz - ez * a.dx); if (f > 0 && f < 2.5 && l < .55 && o.dx * a.dx + o.dz * a.dz > .5) lim = Math.min(lim, f < 1.75 ? 0 : o.v * .9); }
+      for (const o of cs) { if (o === a) continue; const ex = o.x - a.x, ez = o.z - a.z; if (Math.abs(ex) > 4.5 || Math.abs(ez) > 4.5) continue; const f = ex * a.dx + ez * a.dz, l = Math.abs(ex * a.dz - ez * a.dx); const gap = f - (a.L + o.L) / 2; if (f > 0 && gap < 1.1 && l < .55 && o.dx * a.dx + o.dz * a.dz > .5) lim = Math.min(lim, gap < .35 ? 0 : o.v * .9); }
       a.v += clamp(lim - a.v, -7 * dt, 2.5 * dt); a.s += a.v * dt; this.#loop(a.c, a.r, a.s, 5.62, 1.1, a);
     }
     cs.forEach((a, i) => {
-      Q.setFromAxisAngle(UP, Math.atan2(a.dx, a.dz)); this.carMesh[a.k].setMatrixAt(a.i, M.compose(V.set(a.x, .02, a.z), Q, S1.setScalar(1)));
-      this.blob.setMatrixAt(i, M.compose(V.set(a.x, .025, a.z), Q, S1.set(1.25, 1, 2.1))); this.beam.setMatrixAt(i, M.compose(V.set(a.x + a.dx * 1.9, .03, a.z + a.dz * 1.9), Q, S1.set(1.5, 1, 3)));
+      Q.setFromAxisAngle(UP, Math.atan2(a.dx, a.dz)); M.compose(V.set(a.x, .012, a.z), Q, S1.setScalar(1)); for (const m of this.carMesh[a.k]) m.setMatrixAt(a.i, M);
+      this.blob.setMatrixAt(i, M.compose(V.set(a.x, .025, a.z), Q, S1.set(1.15, 1, a.L * 1.42))); this.beam.setMatrixAt(i, M.compose(V.set(a.x + a.dx * (a.L / 2 + 1), .03, a.z + a.dz * (a.L / 2 + 1)), Q, S1.set(1.3, 1, 2.6)));
     });
-    for (const k in this.carMesh) this.carMesh[k].instanceMatrix.needsUpdate = true; this.blob.instanceMatrix.needsUpdate = true; this.beam.instanceMatrix.needsUpdate = true;
+    for (const k in this.carMesh) for (const m of this.carMesh[k]) m.instanceMatrix.needsUpdate = true; this.blob.instanceMatrix.needsUpdate = true; this.beam.instanceMatrix.needsUpdate = true;
   }
 
   #people() {
-    const N = this.nPeople = 80, mk = (g, y, mat) => { g.translate(0, y, 0); const m = new T.InstancedMesh(g, mat, N); m.frustumCulled = false; m.castShadow = false; this.scene.add(m); return m; };
-    const std = () => new T.MeshStandardMaterial({ roughness: .8 });
-    const torso = new T.CapsuleGeometry(.13, .2, 3, 8); torso.scale(1, 1, .75);
-    this.pBody = mk(torso, .52, std()); this.pHead = mk(new T.SphereGeometry(.125, 10, 8), .86, std()); this.pHair = mk(new T.SphereGeometry(.135, 10, 6, 0, Math.PI * 2, 0, Math.PI * .5), .88, std());
-    this.pLegL = mk(new T.BoxGeometry(.09, .32, .1), -.14, std()); this.pLegR = mk(new T.BoxGeometry(.09, .32, .1), -.14, std());
-    const sh = [0xe63946, 0x2d8bba, 0xffb020, 0x35a35c, 0xffffff, 0x7b2ff7, 0xff6f91, 0x39424e], sk = [0xf2c49b, 0xe0a878, 0xc98a5c, 0x9a6540], hr = [0x2e2019, 0x5a3a22, 0xc98f3f, 0x1a1a1a, 0x8a8a8a], lg = [0x2f3e55, 0x4a4a4a, 0x6b4e37, 0x24507a];
-    this.walkers = [];
-    for (let i = 0; i < N; i++) { this.walkers.push({ c: i % COLS, r: (i * 7) % ROWS, s: i * 9.7, v: (.55 + Math.random() * .5) * (i % 2 ? 1 : -1), h: 4.86 - (i % 3) * .16, k: .9 + Math.random() * .25, p: Math.random() * 9 }); this.pBody.setColorAt(i, COL.set(sh[i % 8])); this.pHead.setColorAt(i, COL.set(sk[i % 4])); this.pHair.setColorAt(i, COL.set(hr[i % 5])); this.pLegL.setColorAt(i, COL.set(lg[i % 4])); this.pLegR.setColorAt(i, COL.set(lg[i % 4])); }
+    const N = 130; this.crowd = new Crowd(this.scene, N); this.walkers = []; this.pBlob = new T.InstancedMesh(this.blob.geometry, this.blob.material, N); this.pBlob.frustumCulled = false; this.scene.add(this.pBlob);
+    for (let i = 0; i < N; i++) this.walkers.push({ c: i % COLS, r: (i * 7) % ROWS, s: i * 9.7, v: (.34 + Math.random() * .2) * (i % 2 ? 1 : -1), h: 4.9 - (i % 4) * .13, k: .92 + Math.random() * .16, p: Math.random() * 9 });
   }
   #movePeople(dt) {
-    const o = {}, q2 = new T.Quaternion(), X = V2.set(1, 0, 0);
-    this.walkers.forEach((w, i) => {
-      w.s += w.v * dt; this.#loop(w.c, w.r, w.s, w.h, .8, o); const sg = Math.sign(w.v), ph = Math.sin(w.s * 8 + w.p), y = .1 + Math.abs(ph) * .03;
-      Q.setFromAxisAngle(UP, Math.atan2(o.dx * sg, o.dz * sg)); S1.setScalar(w.k); M.compose(V.set(o.x, y, o.z), Q, S1); this.pBody.setMatrixAt(i, M); this.pHead.setMatrixAt(i, M); this.pHair.setMatrixAt(i, M);
-      const lx = o.dz * sg * .065, lz = -o.dx * sg * .065;
-      for (const [m, s] of [[this.pLegL, 1], [this.pLegR, -1]]) { q2.setFromAxisAngle(X, ph * .6 * s).premultiply(Q); m.setMatrixAt(i, M.compose(V.set(o.x + lx * s, y + .34 * w.k, o.z + lz * s), q2, S1)); }
-    });
-    for (const m of [this.pBody, this.pHead, this.pHair, this.pLegL, this.pLegR]) m.instanceMatrix.needsUpdate = true;
+    const o = {}; this.walkers.forEach((w, i) => {
+      w.s += w.v * dt; this.#loop(w.c, w.r, w.s, w.h, .8, o); const sg = Math.sign(w.v); Q.setFromAxisAngle(UP, Math.atan2(o.dx * sg, o.dz * sg)); this.crowd.set(i, M.compose(V.set(o.x, .1, o.z), Q, S1.setScalar(w.k)), Math.abs(w.s) * 13 + w.p);
+      this.pBlob.setMatrixAt(i, M.compose(V.set(o.x, .125, o.z), Q, S1.set(.34, 1, .3)));
+    }); this.crowd.done(); this.pBlob.instanceMatrix.needsUpdate = true;
   }
 
   #effects() {
     const mk = (g, m, n) => { const x = new T.InstancedMesh(g, m, n); x.frustumCulled = false; for (let i = 0; i < n; i++) x.setMatrixAt(i, M.makeScale(0, 0, 0)); this.scene.add(x); return { m: x, p: Array.from({ length: n }, () => ({ life: 0 })), i: 0 }; };
     this.coins = mk(new T.CylinderGeometry(.27, .27, .08, 16).rotateX(Math.PI / 2), new T.MeshStandardMaterial({ color: 0xffc93c, metalness: .65, roughness: .25, emissive: 0x9a5a00, emissiveIntensity: .5 }), 90);
     this.puffs = { b: new Billows(this.scene, 110, { order: 7 }), p: Array.from({ length: 110 }, () => ({ life: 0 })), i: 0 };
-    this.clouds = new Clouds(this.scene); this.gulls = new Gulls(this.scene); this.wake = new Billows(this.scene, 60, { opacity: .5, order: 2 }); this.wk = 0;
+    this.clouds = new Clouds(this.scene); this.gulls = new Gulls(this.scene);
     // sıcak hava balonu (hediye)
     const k = new Builder(50), cc = [0xe63946, 0xffffff, 0xffb020, 0xffffff]; for (let i = 0; i < 12; i++) k.raw(new T.SphereGeometry(2.6, 3, 14, i * Math.PI / 6, Math.PI / 6 + .01, 0, Math.PI * .86), new T.Matrix4().makeTranslation(0, 4.6, 0), cc[i % 4]);
     k.box(1.2, .9, 1.2, 0xa9743f, 0, 0, 0).box(1.35, .16, 1.35, 0x7d5430, 0, .85, 0).box(.7, .55, .7, 0xffc93c, 0, .8, 0).box(.76, .57, .16, 0xe63946, 0, .8, 0); for (const [x, z] of [[.5, .5], [-.5, .5], [.5, -.5], [-.5, -.5]]) k.cyl(.02, .02, 1.6, 0x7d5430, x, .9, z, 5);
@@ -266,14 +269,14 @@ export class World {
     o.kind = kind; o.tier = tier; for (const c of [...o.group.children]) { if (c !== this.statue) c.traverse(m => m.geometry && m.geometry.dispose()); o.group.remove(c); }
     const made = makeBuilding(kind, tier); this.forest.lots.set(i, { l: made.plants, x: o.group.position.x, y: .1, z: o.group.position.z }); this.forestDirty = true; const g = this.#mesh(made); o.body = g; o.group.add(g); const bb = new T.Box3(); g.traverse(m => { if (m.geometry) { m.geometry.computeBoundingBox(); bb.union(m.geometry.boundingBox); } }); o.h = kind === 'arsa' ? 2.4 : Math.min(bb.max.y, 26);
     if (kind === 'is' && this.statue) { this.statue.position.set(2.7, 1.1, 2.7); this.statue.rotation.y = Math.PI / 4; o.group.add(this.statue); }
-    if (kind === 'galeri') [['suv', 2.6, .4, 2.7, .6, 1.25], ['sedan', -2.9, .35, -.6, .4, 1.1], ['taxi', -.6, .35, -.6, .4, 1.1], ['van', 1.4, .35, -1, .4, 1]].slice(0, 2 + tier).forEach(([k, x, y, z, a, s]) => { const m = this.carMesh[k]; if (!m) return; const c = new T.Mesh(m.geometry.clone(), m.material); c.position.set(x, y, z); c.rotation.y = a; c.scale.setScalar(s * 1.25); c.castShadow = true; o.group.add(c); });
+    if (kind === 'galeri') [['suv', 2.6, .37, 2.7, .6, 0x7a1520], ['sedan', -2.9, .32, -.6, .4, 0x1f3a5f], ['hatch', -.6, .32, -.6, .4, 0xe9ebed], ['sedan', 1.4, .32, -1, .4, 0x16191d], ['suv', -1.8, .32, -2.6, .4, 0xe9ebed], ['hatch', .6, .32, -2.8, .4, 0xc23b1e]].slice(0, 2 + tier).forEach(([k, x, y, z, a, col]) => { const c = new T.Group(); this.carMesh[k].forEach((q, j) => { const m = new T.Mesh(q.geometry.clone(), j ? q.material : new T.MeshPhysicalMaterial({ color: col, roughness: .3, metalness: .25, clearcoat: 1, clearcoatRoughness: .05, envMapIntensity: 1.6 })); m.castShadow = true; c.add(m); }); c.position.set(x, y, z); c.rotation.y = a; o.group.add(c); });
     if (animate) { o.anim = 0; this.dust(i); }
     this.shadowDirty = true;
   }
   setDevelopment(n, animate) { let grew = 0; for (const t of this.towers) if (!t.g.visible && n >= t.at) { t.g.visible = true; t.anim = animate ? 0 : 1; grew++; this.shadowDirty = true; } return grew; }
 
   // ---------- kamera ----------
-  setQuality(q) { this.quality = q; const m = devicePixelRatio || 1; this.dpr = q === 'ultra' ? Math.min(m, 3) : q === 'dusuk' ? Math.min(m, 1.35) : Math.min(m, 2.5); this.fn = 0; if (this.w) this.resize(); }
+  setQuality(q) { this.quality = q; const m = devicePixelRatio || 1; this.dpr = q === 'ultra' ? Math.min(m, 3) : q === 'dusuk' ? Math.min(m, 1.35) : Math.min(m, 2); this.lod = q === 'dusuk' ? .4 : 1; this.fn = 0; if (this.w) this.resize(); }
   resize() { const w = this.canvas.clientWidth || innerWidth, h = this.canvas.clientHeight || innerHeight; this.w = w; this.h = h; this.renderer.setPixelRatio(this.dpr); this.renderer.setSize(w, h, false); this.camera.aspect = w / h; this.camera.fov = w < h ? 30 : 24; this.camera.updateProjectionMatrix(); }
   focus(i, sheet = true) { this.cam.ttilt = 0; const o = this.lotObj[i], p = o.group.position, d = clamp(38 + o.h * 1.5, 40, 72); this.cam.tdist = d; const off = sheet && this.w < this.h ? d * .15 : 0, a = this.cam.taz; this.cam.tx = p.x + Math.sin(a) * (off - o.h * .2); this.cam.tz = p.z + Math.cos(a) * (off - o.h * .2); this.cam.vx = this.cam.vz = 0; }
   cinema(on) { this.cine = on; this.ct = 0; if (!on) { this.cam.ttilt = 0; this.cam.tdist = 92; } }
@@ -332,9 +335,8 @@ export class World {
     dt = Math.min(dt, .1); this.time += dt; this.dayT = (this.dayT + dt / 300) % 1; U.uTime.value = this.time;
     this.#camera(dt); this.#sky(); if (this.cars.length) this.#moveCars(dt); this.#movePeople(dt); this.#particles(dt);
     if (this.wheel) this.wheel.children.forEach(m => m.rotation.z += dt * .16);
-    for (const b of this.boats) { b.a += b.v * dt; b.g.position.set(Math.cos(b.a) * b.r * .95, -.95 + Math.sin(this.time + b.r) * .1, Math.sin(b.a) * b.r * 1.08); b.g.rotation.set(0, -b.a + (b.v > 0 ? 0 : Math.PI), Math.sin(this.time * .8 + b.r) * .05); }
-    this.clouds.update(dt, this.camera, this.night); this.gulls.update(dt, this.night); this.grass.detail(this.cam.dist, this.quality === 'dusuk' ? .35 : 1);
-    this.boats.forEach((b, i) => { for (let k = 0; k < 12; k++) { const u = k / 12, a = b.a - Math.sign(b.v) * (.05 + u * .2); this.wake.set(i * 12 + k, Math.cos(a) * b.r * .95, -.95, Math.sin(a) * b.r * 1.08, 2 + u * 3.4, (1 - u) * .6, k * 2.1 + i, this.camera); } }); const wg = 1 - this.night * .8; this.wake.mat.color.setRGB(wg, wg, wg); this.wake.done();
+    this.boats.forEach((b, i) => { b.a += b.v * dt; const sg = Math.sign(b.v), px = Math.cos(b.a) * b.r * .95, pz = Math.sin(b.a) * b.r * 1.08, tx = -Math.sin(b.a) * .95 * sg, tz = Math.cos(b.a) * 1.08 * sg, l = Math.hypot(tx, tz), big = b.k === 'yuk' ? .1 : b.k === 'vapur' ? .3 : 1; b.g.position.set(px, -1.15 + Math.sin(this.time * .9 + b.r) * .06 * big, pz); b.g.rotation.set((b.k === 'surat' ? -.07 : 0) + Math.sin(this.time * .7 + b.r) * .025 * big, Math.atan2(tx, tz), Math.sin(this.time * .8 + b.r) * .05 * big + (b.k === 'yelkenli' ? .13 : 0)); U.uShip.value[i].set(px, pz, tx / l, tz / l); });
+    this.clouds.update(dt, this.camera, this.night); this.gulls.update(dt, this.night); this.grass.detail(this.cam.dist, this.lod);
     for (const o of this.lotObj) if (o.anim < 1) { o.anim = Math.min(1, o.anim + dt / 1.3); const s = elastic(o.anim); o.group.scale.set(lerp(.86, 1, Math.min(1, o.anim * 3)), Math.max(.02, s), lerp(.86, 1, Math.min(1, o.anim * 3))); this.shadowDirty = true; }
     for (const t of this.towers) if (t.anim < 1) { t.anim = Math.min(1, t.anim + dt / 2.4); t.g.scale.y = Math.max(.01, 1 - Math.pow(1 - t.anim, 3)); this.shadowDirty = true; }
     // fabrika bacası
@@ -344,11 +346,11 @@ export class World {
     this.shT = (this.shT || 0) + dt; if (this.shadowDirty && this.shT > .16) { this.shT = 0; this.renderer.shadowMap.needsUpdate = true; this.shadowDirty = false; }
     this.renderer.render(this.scene, this.camera);
     // yavaş cihazda çözünürlüğü düşür
-    this.ft = lerp(this.ft ?? dt, dt, .03); this.fn = (this.fn || 0) + 1; if (this.quality === 'auto' && this.fn > 90 && this.ft > 1 / 42 && this.dpr > 1.3) { this.dpr = Math.max(1.3, this.dpr - .3); this.fn = 0; this.ft = 1 / 60; this.resize(); }
+    this.ft = lerp(this.ft ?? dt, dt, .03); this.fn = (this.fn || 0) + 1; // önce çözünürlük, sonra çim ve kalabalık azalır; ayrıntı akıcılığa feda edilir
+    if (this.quality === 'auto' && this.fn > 60 && this.ft > 1 / 45 && (this.dpr > 1.2 || this.lod > .3)) { if (this.lod > .6 || this.dpr <= 1.2) this.lod = Math.max(.3, this.lod - .3); if (this.dpr > 1.2) this.dpr = Math.max(1.2, this.dpr - .3); this.fn = 0; this.ft = 1 / 60; this.resize(); }
+    this.crowd.m.count = this.pBlob.count = Math.round(130 * Math.max(.35, this.lod));
   }
 }
 let _p, _c, _s, _r;
-const PARA = () => _p ??= new T.ConeGeometry(1.15, 1, 10);
 const CONE = () => _c ??= new T.ConeGeometry(1, 1, 8);
-const PRI = () => _r ??= new T.ConeGeometry(1.2, 1, 4).rotateY(Math.PI / 4);
 const SAIL = () => { if (_s) return _s; const s = new T.Shape([new T.Vector2(0, 0), new T.Vector2(1, 0), new T.Vector2(0, 1)]); return _s = new T.ExtrudeGeometry(s, { depth: .04, bevelEnabled: false }).rotateY(-Math.PI / 2); };

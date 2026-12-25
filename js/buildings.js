@@ -1,6 +1,6 @@
 // 12 özel bina. Her biri kademeyle (0-4) büyür: 10, 25, 50 ve 100. seviyede yeni kat, süs ve ışık kazanır.
 // Kamera +x/+z yönünden baktığı için tabelalar ve vitrinler o iki yüzdedir.
-import { Builder } from './build.js?v=21';
+import { Builder } from './build.js?v=22';
 
 const GRASS = 0x86c25a, PAVE = 0xe3d9c6, PAVE2 = 0xcdbfa8, GOLD = 0xf2bb3f;
 const sign = (text, w, h, x, y, z, o = {}) => ({ text, w, h, x, y, z, axis: 'z', bg: '#1d3557', fg: '#fff', ...o });
@@ -21,13 +21,13 @@ const F = {
     b.awning(6.6, 0x35a35c, 0xffffff, -.6, 2.38, 1.8).awning(5.3, 0x35a35c, 0xffffff, 2.7, 2.38, -.9, 'x');
     if (t >= 2) b.mass(6.6, 1.9, 5.4, -.6, 2.72, -.9, { wall: 0xf6e7c8, floors: 1, trim: 0xb5593c });
     if (t >= 4) b.mass(6.6, 1.9, 5.4, -.6, 4.62, -.9, { wall: 0xffefcf, floors: 1, trim: 0xb5593c });
-    b.box(6.4, .06, 5.2, 0xd8c7a4, -.6, h + .12, -.9).parapet(6.6, 5.4, h + .1, 0xb5593c, -.6, -.9).ac(-2.4, h + .12, -2).ac(-1, h + .12, -2.1, .8);
+    b.roofKit(6.6, 5.4, h + .12, -.6, -.9, { c: 0xb5593c });
     // meyve sebze tezgâhı
     const fruit = [0xe94f37, 0xf6a21e, 0x6cbf3f, 0xf7d63c, 0x9a4fb5];
-    for (let k = 0; k < 2 + Math.min(3, t); k++) { const x = -3 + k * 1.15; b.box(.95, .5, .7, 0xa8733f, x, .14, 2.95); for (let i = 0; i < 8; i++) b.ball(.12, fruit[k % 5], x - .33 + (i % 4) * .22, .7, 2.8 + Math.floor(i / 4) * .24, 1, 0); }
+    for (let k = 0; k < 2 + Math.min(3, t); k++) { const x = -3 + k * 1.15; b.box(.95, .5, .7, 0xa8733f, x, .14, 2.95); for (let i = 0; i < 32; i++) b.ball(.052, fruit[k % 5], x - .39 + (i % 8) * .11, .66 + (i >> 3) * .012 + b.rnd() * .02, 2.72 + (i >> 3) * .13, 1, 1); }
     b.tree(3.7, .1, 3.4, .95).tree(3.8, .1, -3.6, 1.1, 1); planter(b, 3.6, 1.2, .5, 1.6);
     if (t >= 1) { b.box(.5, .55, .35, 0xc94c4c, 2.6, .14, 3.2).box(.5, .55, .35, 0xc94c4c, 3.1, .14, 3.2); b.lamp(-4, .1, 3.9); }
-    if (t >= 3) { goldTrim(b, 6.6, 5.4, h); b.cyl(.06, .06, 1.2, 0x666666, 1.2, h + .4, .8).ball(.62, 0xe5383b, 1.2, h + 2, .8, .9).box(.1, .3, .1, 0x5b8c3a, 1.2, h + 2.5, .8); }
+    if (t >= 3) { goldTrim(b, 6.6, 5.4, h);  }
     s.push(sign('MARKET', 4.4, .82, -.6, 2.95 - (t >= 2 ? .1 : 0), 1.95, { bg: '#1f7a45' }));
     return s;
   },
@@ -45,7 +45,7 @@ const F = {
     for (let i = 0; i < Math.min(n, 7); i++) b.table(pos[i][0], .14, pos[i][1], i % 2 ? 0xc8432f : 0xf4b942);
     // dev fincan
     const cx = -1.4, cy = h + 1.65, cz = -.2;
-    if (t >= 2) { b.box(.2, .5, .2, 0x4a2c20, cx, cy - .4, cz).cyl(.75, .5, .85, 0xffffff, cx, cy, cz, 18).cyl(.64, .64, .03, 0x5a3320, cx, cy + .84, cz, 18).torus(.3, .09, 0xffffff, cx + .82, cy + .45, cz).cyl(.95, .8, .08, 0xf4b942, cx, cy - .05, cz, 20); }
+    if (t > 9) { b.box(.2, .5, .2, 0x4a2c20, cx, cy - .4, cz).cyl(.75, .5, .85, 0xffffff, cx, cy, cz, 18).cyl(.64, .64, .03, 0x5a3320, cx, cy + .84, cz, 18).torus(.3, .09, 0xffffff, cx + .82, cy + .45, cz).cyl(.95, .8, .08, 0xf4b942, cx, cy - .05, cz, 20); }
     b.tree(-4, .1, 3.9, .7); if (t >= 3) { planter(b, 1.9, 4.2, 3, .4, 0xffd23f); b.lamp(4.1, .1, 4.1); b.lamp(4.1, .1, -.8); }
     if (t >= 4) goldTrim(b, 5.2, 5, 2.55, -1.4, -1.4);
     return [sign('KAFE', 2.8, .72, -1.4, 2.72, 1.32, { bg: '#4a2c20', fg: '#ffd98a' })];
@@ -74,13 +74,13 @@ const F = {
     const n = Math.round(w / 1.1); for (let i = 0; i < n; i++) b.pane(w / n - .08, 2.7, .08, -.6 - w / 2 + (i + .5) * w / n, .35, .75, 0x8cc9e2, .12);
     for (let i = 0; i < 4; i++) b.pane(.08, 2.7, 1.12, -.6 + w / 2, .35, -3.6 + i * 1.22, 0x8cc9e2, .12);
     b.box(w + .7, .5, 5.7, 0xe63946, -.6, 3.1, -1.6).box(w + .8, .12, 5.8, 0xffffff, -.6, 3.55, -1.6);
-    if (up) { b.mass(w - 1.6, 1.8, 3.8, -.9, 3.65, -2.2, { wall: 0xf2f4f6, floors: 1, trim: 0xe63946 }).parapet(w - 1.6, 3.8, 5.4, 0xe63946, -.9, -2.2); }
-    else b.ac(-2.8, 3.66, -3).ac(-1.4, 3.66, -3.1, .8);
+    if (up) { b.mass(w - 1.6, 1.8, 3.8, -.9, 3.65, -2.2, { wall: 0xf2f4f6, floors: 1, trim: 0xe63946 }).roofKit(w - 1.6, 3.8, 5.45, -.9, -2.2, { c: 0xe63946 }); }
+    else b.roofKit(w + .5, 5.4, 3.66, -.6, -1.6, { c: 0xf2f4f6 });
     b.box(1.5, .16, 1, 0x7fb4cc, 1.2, 3.62, -.2);
     // teşhir platformu ve bayrak direkleri
     b.cyl(1.25, 1.35, .22, 0xffffff, 2.6, .1, 2.7, 24).cyl(1.1, 1.1, .05, 0xe63946, 2.6, .32, 2.7, 24);
     for (let i = 0; i < 2 + t; i++) { const x = -4.2 + i * .95; b.cyl(.035, .05, 2.9, 0xdde3e8, x, .1, 4.1, 6).box(.62, .42, .03, [0xe63946, 0xffffff, 0xf4b942][i % 3], x + .34, 2.5, 4.1); }
-    if (t >= 4) { b.torus(.8, .14, GOLD, -.6, 6.4 - (up ? 0 : 1.7), -.4).box(1.3, .14, .14, GOLD, -.6, 6.33 - (up ? 0 : 1.7), -.4); goldTrim(b, w + .7, 5.7, 3.3, -.6, -1.6); }
+    if (t > 9) { b.torus(.8, .14, GOLD, -.6, 6.4 - (up ? 0 : 1.7), -.4).box(1.3, .14, .14, GOLD, -.6, 6.33 - (up ? 0 : 1.7), -.4); goldTrim(b, w + .7, 5.7, 3.3, -.6, -1.6); }
     b.lamp(4.2, .1, 4.2, 2.8).lamp(4.2, .1, -4.2, 2.8); if (t >= 1) planter(b, 4.1, -.8, .45, 2.4, 0xffd23f);
     return [sign('OTO GALERİ', 4.6, .62, -.6, 3.36, 1.27, { bg: '#e63946' })];
   },
@@ -115,7 +115,7 @@ const F = {
     for (let i = 0; i < 1 + (t >= 1) + (t >= 2); i++) { const z = -3.4 + i * 1.7; b.cyl(.75, .75, 2.6, 0xdfe5ea, 3.8, .1, z, 18).dome(.75, 0xc7d0d7, 3.8, 2.7, z, .5).cyl(.77, .77, .12, 0x2d8bba, 3.8, 1.6, z, 18); }
     b.pipe(.12, 1.6, 0x9aa5ae, 3, 2.2, -3.4, 'x'); b.box(1, .8, .9, 0xb07a45, -3.6, .12, 2.7).box(1, .8, .9, 0xc58c52, -2.5, .12, 2.8).box(.9, .7, .8, 0xb07a45, -3, .92, 2.7);
     if (t >= 2) b.box(2.2, 1, 1, 0x2d8bba, 2.6, .12, 3.3).box(2.2, 1, 1, 0xe63946, 2.6, 1.12, 3.3);
-    if (t >= 4) { b.torus(.75, .2, GOLD, -.7, 4.9, .9); for (let i = 0; i < 8; i++) b.box(.28, .28, .3, GOLD, -.7 + Math.cos(i * .785) * .98, 4.76 + Math.sin(i * .785) * .98, .9); }
+    if (t > 9) { b.torus(.75, .2, GOLD, -.7, 4.9, .9); for (let i = 0; i < 8; i++) b.box(.28, .28, .3, GOLD, -.7 + Math.cos(i * .785) * .98, 4.76 + Math.sin(i * .785) * .98, .9); }
     b.lamp(-4.2, .1, 4.2, 2.6).lamp(4.3, .1, 1.6, 2.6);
     return [sign('FABRİKA', 3, .66, -2.2, 2.98, 1.16, { bg: '#39424e', fg: '#ffd23f' })];
   },
@@ -131,7 +131,7 @@ const F = {
     b.slab(3, 2.2, .24, 0xffffff, 3, .05, 3, .7).slab(2.6, 1.8, .28, 0x43c1e6, 3, .05, 3, .55); for (let i = 0; i < 2 + (t > 1); i++) b.box(.4, .16, 1, 0xffffff, 3.9 - i * .7, .14, 1.2);
     for (const [x, z] of [[4.1, -1], [4.1, -3.6], [-4.2, 3.8]]) palm(b, x, z);
     if (t >= 2) b.cyl(1.2, 1.2, .1, 0x39424e, -1, 2.6 + h, -1.9, 22).torus(.9, .07, 0xffffff, -1, 2.73 + h, -1.9, Math.PI / 2).box(.12, .04, .9, 0xffffff, -1.25, 2.7 + h, -1.9).box(.12, .04, .9, 0xffffff, -.75, 2.7 + h, -1.9).box(.5, .04, .12, 0xffffff, -1, 2.7 + h, -1.9);
-    if (t >= 3) goldTrim(b, 5.8, 4.4, 2.1 + h, -1, -1.9); if (t >= 4) for (let i = 0; i < 5; i++) b.put(starG(), GOLD, -2.8 + i * .9, 3.45 + h, .1, .34, .34, .2);
+    if (t >= 3) goldTrim(b, 5.8, 4.4, 2.1 + h, -1, -1.9); if (t >= 4) for (let i = 0; i < 5; i++) b.put(starG(), GOLD, -2.2 + i * .6, 2.75 + h, .62, .16, .16, .06);
     return [sign('OTEL', 2.6, .9, -1, 2.62 + h + .4, .55, { bg: '#1f6f78', fg: '#ffe7a8' })];
   },
   banka(b, t) {
@@ -159,7 +159,7 @@ const F = {
     // reklam ekranları
     const cc = [0xff4d8d, 0x22c7a9, 0xffb020]; for (let i = 0; i < 1 + (t >= 1) + (t >= 3); i++) b.box(.1, 1.9, 1.5, 0x222831, 3.25, 1.6, -3.3 + i * 1.8).bar(.08, 1.7, 1.3, cc[i], 3.31, 1.7, -3.3 + i * 1.8).bar(.09, .3, .8, 0xffffff, 3.32, 2, -3.3 + i * 1.8);
     b.slab(5.6, 3.6, .2, 0x8cc765, -1.6, h + .3, -2.2, .4).tree(-3.3, h + .5, -3, .7).tree(-1.8, h + .5, -2.7, .6, 3).tree(-.4, h + .5, -3, .7, 1);
-    if (t >= 2) { b.torus(1.2, .09, 0xff4d8d, -3, h + 1.9, -.6); for (let i = 0; i < 8; i++) b.box(.38, .3, .3, cc[i % 3], -3 + Math.cos(i * .785) * 1.2, h + 1.7 + Math.sin(i * .785) * 1.2, -.6); b.box(.1, 1.7, .1, 0xffffff, -3, h + .3, -.75); }
+    if (t >= 2) { b.ac(-3.4, h + .45, .6, .8).ac(-2.4, h + .45, .6, .8).ac(-1.4, h + .45, .6, .8); }
     for (let i = 0; i < 5; i++) b.cyl(.09, .12, .5, 0x7b2ff7, -4 + i * .85, .1, 4.1, 8); planter(b, 3.4, 3.9, 1.8, .5, 0xff4d8d); b.tree(4.1, .1, 2, .85, 3).lamp(-4.2, .1, 2.9).lamp(2.9, .1, 4.2);
     if (t >= 4) goldTrim(b, 7.6, 6, h, -.6, -1.2);
     return [sign('AVM', 2.6, .95, -2.6, h - .5, 1.88, { bg: '#7b2ff7' })];
@@ -182,7 +182,7 @@ const F = {
     ground(b, 0xe8dcc6, 0xd6c5a5);
     const fl = 4 + t, h = fl * 1.05;
     b.mass(5.4, 1.7, 4.8, -1.1, .1, -1.3, { wall: 0x3c4a5c, trim: 0xf4b942, floors: 1, glass: 0xf6d9a2, wh: .7, cols: 4, colsD: 4 }).mass(4.8, h, 4.2, -1.1, 1.8, -1.3, { wall: 0xf2d5a0, trim: 0xffffff, floors: fl, cols: 4, colsD: 4 });
-    b.box(5.2, .35, 4.6, 0x3c4a5c, -1.1, 1.8 + h, -1.3).ac(-2.2, 2.15 + h, -2, 1).cyl(.6, .6, 1, 0xb5733f, .1, 2.6 + h, -2.2, 14).cyl(0.02, .7, .5, 0x8d5a30, .1, 3.6 + h, -2.2, 14); for (const k of [0, 1, 2, 3]) b.box(.08, .5, .08, 0x6b4a2c, .1 + (k % 2 ? .4 : -.4), 2.12 + h, -2.2 + (k > 1 ? .4 : -.4));
+    b.box(5.2, .35, 4.6, 0x3c4a5c, -1.1, 1.8 + h, -1.3).roofKit(5, 4.4, 2.15 + h, -1.1, -1.3, { c: 0x3c4a5c, solar: false }).cyl(.6, .6, 1, 0xb5733f, .1, 2.6 + h, -2.2, 14).cyl(0.02, .7, .5, 0x8d5a30, .1, 3.6 + h, -2.2, 14); for (const k of [0, 1, 2, 3]) b.box(.08, .5, .08, 0x6b4a2c, .1 + (k % 2 ? .4 : -.4), 2.12 + h, -2.2 + (k > 1 ? .4 : -.4));
     // heykel kaidesi (altın patron heykeli world.js'te eklenir)
     b.cyl(1.3, 1.45, .2, 0xffffff, 2.7, .1, 2.7, 26).box(1.2, .7, 1.2, 0xf6f1e4, 2.7, .3, 2.7).box(1.35, .1, 1.35, GOLD, 2.7, 1, 2.7);
     b.tree(3.9, .1, -3.7, 1).tree(-4.1, .1, 3.8, .85, 1).lamp(-2.4, .1, 3.9).lamp(4.2, .1, .4); planter(b, -.4, 2.1, 2, .45, 0xffd23f); planter(b, 2.2, -1, .45, 2.2, 0xff6f91);
@@ -217,5 +217,21 @@ const cone4 = () => _c ??= new T.ConeGeometry(1, 1, 4);
 const disc = () => _d ??= new T.CylinderGeometry(1, 1, 1, 24);
 const tri = () => { if (_t) return _t; const s = new T.Shape([new T.Vector2(-.5, 0), new T.Vector2(.5, 0), new T.Vector2(0, 1)]); return _t = new T.ExtrudeGeometry(s, { depth: 1, bevelEnabled: false }); };
 const starG = () => { if (_s) return _s; const p = []; for (let i = 0; i < 10; i++) { const r = i % 2 ? .45 : 1, a = Math.PI / 2 + i * Math.PI / 5; p.push(new T.Vector2(Math.cos(a) * r, Math.sin(a) * r)); } return _s = new T.ExtrudeGeometry(new T.Shape(p), { depth: .6, bevelEnabled: false }); };
+/** Çevre mahallesi: Akdeniz tipi apartman ve villalar */
+export function home(b, x, z, k) {
+  const pal = [[0xe9dcc3, 0xf6f1e6, 0xb5583a], [0xd8a987, 0xf3e6d3, 0x9d4a33], [0xdfe0da, 0xffffff, 0x8f4a35], [0xc9b79b, 0xf1e9da, 0xa9573c], [0xe3c79a, 0xfaf3e3, 0x94452f], [0xb9c3c2, 0xf3f3ee, 0x7d4433]][k % 6], fl = 2 + (k * 7 % 3), w = 3.3 + (k % 3) * .25, d = 3.2 + (k % 2) * .3, fh = .98, h = fl * fh, y = .14, shut = [0x3f6b5c, 0x3a5673, 0x7a4a34, 0x4f5a4a][k % 4], shop = k % 5 === 1;
+  const X = x, Z = z, [wall, trim, tile] = pal; b.box(w + .1, .16, d + .1, 0x9b948a, X, y - .04, Z).box(w, h, d, wall, X, y, Z);
+  const win = (u, f, axis, door) => { const yy = y + f * fh + (door ? .05 : .28), ph = door ? .74 : .5, pw = door ? .52 : .4, F = axis === 'z', px = F ? X + u : X + w / 2, pz = F ? Z + d / 2 : Z + u, o = (dw, dh, dt, c, du, dy, out) => b.box(F ? dw : dt, dh, F ? dt : dw, c, px + (F ? du : out), yy + dy, pz + (F ? out : du)); o(pw + .1, ph + .1, .03, trim, 0, -.05, .012); b.pane(F ? pw : .02, ph, F ? .02 : pw, px + (F ? 0 : .025), yy, pz + (F ? .025 : 0), 0x35505f); o(.025, ph, .02, trim, 0, 0, .035); o(pw, .022, .02, trim, 0, ph * .62, .035); if (!door) { o(pw + .16, .035, .09, trim, 0, -.08, .04); for (const s of [-1, 1]) o(pw * .46, ph + .04, .025, shut, s * (pw * .76), -.02, .03); } };
+  for (let f = 0; f < fl; f++) { const g0 = f === 0; for (const u of [-w * .31, w * .31]) if (!(g0 && shop)) win(u, f, 'z', !g0 && u > 0); for (const u of [-d * .3, d * .3]) if (!(g0 && shop)) win(u, f, 'x', !g0 && u < 0 && k % 2); if (!g0) { b.balcony(1.15, X + w * .31, y + f * fh - .03, Z + d / 2, 'z', { rail: k % 2 ? 0x2f3437 : 0xf0eee8, glass: k % 4 === 2 }); if (k % 2) b.balcony(1.1, X + w / 2, y + f * fh - .03, Z - d * .3, 'x', { rail: 0x2f3437 }); b.box(w + .05, .05, d + .05, trim, X, y + f * fh - .06, Z); } }
+  if (shop) { b.pane(w * .84, .62, .03, X, y + .1, Z + d / 2 + .015, 0x2f4652, .2).box(w * .92, .16, .06, shut, X, y + .76, Z + d / 2 + .03).awning(w * .86, shut, 0xf1ece0, X, y + .76, Z + d / 2, 'z', .6); }
+  else { b.box(.46, .82, .03, 0x5b3a26, X, y, Z + d / 2 + .015).box(.34, .66, .02, 0x6e4830, X, y + .07, Z + d / 2 + .03).ball(.018, 0xc9a24a, X + .15, y + .4, Z + d / 2 + .05, 1, 1).box(.8, .05, .5, trim, X, y + .88, Z + d / 2 + .22).box(.7, .08, .4, 0xb5aea2, X, y - .1, Z + d / 2 + .2); }
+  for (const [u, f] of [[-w * .02, 1], [w * .12, fl - 1]]) b.box(.3, .2, .14, 0xd6d9d8, X + u - .1, y + f * fh + .34, Z + d / 2 + .08).cyl(.001, .001, .001, 0x333333, X, y, Z);
+  b.cyl(.018, .018, h, 0xb9b3a6, X - w / 2 + .1, y, Z + d / 2 + .025, 6).cyl(.018, .018, h, 0xb9b3a6, X + w / 2 + .025, y, Z + d / 2 - .1, 6);
+  const top = y + h; if (k % 4 === 3) { b.roofKit(w, d, top, X, Z, { c: trim, solar: true }); }
+  else { b.box(w + .5, .06, d + .5, trim, X, top - .02, Z).put(hip(), tile, X, top + .04, Z, w + .56, .95, d + .56).box(.26, .62, .26, wall, X - w * .24, top + .42, Z - d * .2).box(.32, .05, .32, 0x7d7a74, X - w * .24, top + 1.04, Z - d * .2).cyl(.05, .06, .14, 0xa4583a, X - w * .24, top + 1.08, Z - d * .2, 8); }
+  b.put(dish(), 0xe4e5e2, X + w * .36, top + (k % 4 === 3 ? .36 : .5), Z + d * .1, .17, .17, .17, .8, .9);
+}
+let _h, _dh; const hip = () => { if (_h) return _h; const g = new T.BufferGeometry(), a = [-.5, 0, .5], c = [.5, 0, .5], e = [.5, 0, -.5], f = [-.5, 0, -.5], r0 = [0, 1, .12], r1 = [0, 1, -.12]; g.setAttribute('position', new T.Float32BufferAttribute([a, c, r0, e, f, r1, c, e, r1, c, r1, r0, f, a, r0, f, r0, r1].flat(), 3)); g.computeVertexNormals(); return _h = g; };
+const dish = () => _dh ??= new T.SphereGeometry(1, 14, 5, 0, Math.PI * 2, 0, .9).toNonIndexed();
 export function palm(b, x, z, s = 1, y = .1) { b.plant(5, x, y, z, s); }
 export function makeBuilding(kind, tier) { const b = new Builder(kind.length * 31 + tier); const signs = F[kind](b, tier) || []; return { ...b.finish(), signs }; }

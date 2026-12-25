@@ -1,10 +1,10 @@
 // Doğa: dokular, yapraklı ağaçlar, rüzgârda sallanan çim, deniz, gökyüzü, bulutlar, martılar.
 import * as T from 'three';
-import { mergeGeometries } from './vendor-utils.js?v=21';
+import { mergeGeometries } from './vendor-utils.js?v=22';
 
 export const U = { // bütün malzemelerin paylaştığı değerler
   uDet: { value: null }, uTime: { value: 0 }, uNight: { value: 0 }, uSun: { value: new T.Vector3(-.42, .76, .49).normalize() },
-  uHor: { value: new T.Color(0xcfe6f2) }, uZen: { value: new T.Color(0x2f78c4) }, uGlow: { value: new T.Color(0xfff0d0) }, uCover: { value: .5 },
+  uHor: { value: new T.Color(0xcfe6f2) }, uZen: { value: new T.Color(0x2f78c4) }, uGlow: { value: new T.Color(0xfff0d0) }, uCover: { value: .5 }, uShip: { value: Array.from({ length: 7 }, () => new T.Vector4(0, 9999, 0, 1)) }, uShipL: { value: Array.from({ length: 7 }, () => new T.Vector3(1, 1, 0)) },
 };
 const M = new T.Matrix4(), Q = new T.Quaternion(), P = new T.Vector3(), S = new T.Vector3(), UP = new T.Vector3(0, 1, 0), C = new T.Color();
 
@@ -34,12 +34,15 @@ export function detailMaterial(mat) {
         else { duv = vec2(vOP.x, vOP.y); tT = vec3(1,0,0); tB = vec3(0,1,0); }
         if (sf > 4.5 && sf < 5.5) { duv = abs(vON.z) > abs(vON.x) ? vec2(vOP.x, vOP.y*1.6) : vec2(vOP.z, vOP.y*1.6); }
         float sc = sf < .5 ? .22 : sf < 1.5 ? .19 : sf < 2.5 ? .26 : sf < 3.5 ? .3 : sf < 4.5 ? .11 : sf < 5.5 ? .34 : .42;
-        vec4 det = texture(uDet, vec3(duv * sc, sf)); float str = sf > .5 && sf < 1.5 ? .55 : 1.;
+        vec4 det = sf > 6.5 ? vec4(.5,.5,.5,.42) : texture(uDet, vec3(duv * sc, sf)); float str = sf > .5 && sf < 1.5 ? .55 : 1.;
         if (sf > 2.5 && sf < 3.5) {
           vec4 big = texture(uDet, vec3(vWP.xz * .031, 3.)), mid = texture(uDet, vec3(vWP.zx * .11 + .3, 3.));
           float dry = smoothstep(.5, .85, big.a * .6 + mid.a * .5);
           diffuseColor.rgb = mix(diffuseColor.rgb * vec3(.56,.68,.42), vec3(.34,.33,.1), dry * .45) * (det.b * 1.45 + .32) * (.72 + big.a * .55);
-        } else diffuseColor.rgb *= mix(1., det.b * 2., sf < .5 ? .8 : 1.) * (.93 + texture(uDet, vec3(vWP.xz * .04 + vWP.y * .05, 0.)).a * .09);
+        } else if (sf < 6.5) diffuseColor.rgb *= mix(1., det.b * 2., sf < .5 ? .8 : 1.) * (.93 + texture(uDet, vec3(vWP.xz * .04 + vWP.y * .05, 0.)).a * .09);
+        if (sf < .5 && an.y < .5) { // sıvada yağmur izleri, köşelerde kir, daha doğal renk
+          float st = texture(uDet, vec3(duv.x * .55, duv.y * .035, 0.)).b, gr = texture(uDet, vec3(duv * .09, 8.)).b; float lm = dot(diffuseColor.rgb, vec3(.3,.59,.11)); diffuseColor.rgb = mix(vec3(lm), diffuseColor.rgb, .8) * mix(vec3(1.), vec3(.86,.83,.78), smoothstep(.45,.62,st) * .55 + smoothstep(.55,.9,gr) * .4); }
+        if (sf < .5 && an.y > .5) diffuseColor.rgb *= .8 + .3 * texture(uDet, vec3(vWP.xz * .13, 8.)).b;
         if (sf > .5 && sf < 1.5) diffuseColor.rgb *= .8 + .32 * texture(uDet, vec3(vWP.xz * .035, 8.)).b;`)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = sf > 2.5 && sf < 3.5 ? .95 : clamp(roughnessFactor * (det.a + .12), .2, 1.);')
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nvec2 dn = (det.rg * 2. - 1.) * str; normal = normalize(normal + mat3(viewMatrix) * (tT * dn.x + tB * dn.y) * .85);')
@@ -175,7 +178,7 @@ export function makeSky() {
 export function makeSea(half) {
   const m = new T.ShaderMaterial({ uniforms: Object.assign({ uHalf: { value: half }, uFade: { value: 1 } }, U),
     vertexShader: 'varying vec3 w; void main(){ vec4 p = modelMatrix * vec4(position,1.); w = p.xyz; gl_Position = projectionMatrix * viewMatrix * p; }',
-    fragmentShader: `${CLOUD_FN} ${SKY_FN} varying vec3 w; uniform vec2 uHalf;
+    fragmentShader: `${CLOUD_FN} ${SKY_FN} varying vec3 w; uniform vec2 uHalf; uniform vec4 uShip[7]; uniform vec3 uShipL[7];
       vec4 wt(vec2 p){ return texture(uDet, vec3(p, 7.)); }
       void main(){
         vec2 p = w.xz; vec2 q = abs(p) - uHalf; float d = length(max(q,0.)) + min(max(q.x,q.y),0.) - 15.;
@@ -200,6 +203,9 @@ export function makeSea(half) {
         float fo = wt(p*.16 + n*.35).a, fo2 = wt(p*.41 - n*.3 + .3).a; float ph = d*.42 + t*.42 + (texture(uDet, vec3(p*.03, 8.)).b-.5)*5.; float wave = pow(.5+.5*sin(ph), 7.) * smoothstep(15., 1.5, d) ;
         float edge = 1. - smoothstep(.0, 1.7 + .7*sin(t*.42 + swell*6.), d); float foam = clamp(edge*1.25 - (1.-fo)*.42, 0., 1.) + wave*smoothstep(.28,.8,fo*.75+fo2*.45)*.95;
         float cap = smoothstep(.80,.97, texture(uDet, vec3(p*.02 + t*.004, 8.)).a) * smoothstep(.42,.85,fo) * smoothstep(12.,40.,d); foam += cap*.28*nr;
+        for (int i = 0; i < 7; i++) { vec2 r = p - uShip[i].xy, dr = uShip[i].zw; float L = uShipL[i].x, B = uShipL[i].y, a = -dot(r, dr) + L*.5, s = abs(r.x*dr.y - r.y*dr.x); if (a < -L*.1 || a > L*5. || s > L*1.6) continue; float k = max(0., a - L);
+          float core = smoothstep(B*.62 + k*.05, B*.1, s) * step(L*.9, a) * exp(-k/(L*1.5)); float arm = B*.35 + a*.26, v = exp(-pow((s - arm)/(.10*B + a*.022 + .06), 2.)) * exp(-a/(L*1.5)) * smoothstep(-L*.05, L*.15, a); float side = smoothstep(B*.26 + .1, 0., abs(s - B*.5)) * step(a, L*1.05) * step(0., a);
+          foam += (core*(.35 + fo*.9) + v*(.12 + fo*.95) + side*(.25 + fo2*.6)) * uShipL[i].z; }
         c = mix(c, vec3(.93,.97,.98)*mix(1.,.17,uNight)*sh, clamp(foam,0.,.95));
         c = mix(c, uHor, smoothstep(170., 1500., dist)); 
         gl_FragColor = vec4(c, 1.);

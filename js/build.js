@@ -1,6 +1,6 @@
 // Geometri atölyesi: parçaları tek bir renkli geometride birleştirir (bina başına 2 çizim çağrısı).
 import * as T from 'three';
-import { mergeGeometries } from './vendor-utils.js?v=21';
+import { mergeGeometries } from './vendor-utils.js?v=22';
 
 const geoCache = new Map();
 const memo = (k, f) => { if (!geoCache.has(k)) geoCache.set(k, f()); return geoCache.get(k); };
@@ -45,7 +45,7 @@ export class Builder {
     this.raw(geo, M, color, lit);
     return this;
   }
-  raw(geo, matrix, color, lit = -1, surf = SURF[color] || 0) {
+  raw(geo, matrix, color, lit = -1, surf = this.surf ?? (SURF[color] || 0)) {
     const g = new T.BufferGeometry();
     g.setAttribute('position', geo.attributes.position.clone());
     g.setAttribute('normal', geo.attributes.normal.clone());
@@ -75,7 +75,7 @@ export class Builder {
   mass(w, h, d, x, y, z, o = {}) {
     const { wall = 0xe9e2d2, trim = 0xffffff, glass = 0x5f93b4, floors = 3, gap = .26, base = 0, cols = Math.max(2, Math.round(w / 1.15)), colsD = Math.max(2, Math.round(d / 1.15)), sill = true, band = false, all = false, wh = .56 } = o;
     this.box(w, h, d, wall, x, y, z);
-    const fh = (h - base) / floors;
+    const fh = (h - base) / floors; for (const sx of [-1, 1]) this.box(.13, h, .13, trim, x + sx * (w / 2 - .035), y, z + d / 2 - .035); this.box(.13, h, .13, trim, x + w / 2 - .035, y, z - d / 2 + .035).box(w + .16, .1, d + .16, trim, x, y + h - .1, z).box(w + .08, .05, d + .08, trim, x, y + h - .17, z);
     for (let f = 0; f < floors; f++) {
       const fy = y + base + f * fh, ph = fh * wh, py = fy + fh * (1 - wh) * .5;
       if (band) this.box(w + .1, fh * .13, d + .1, trim, x, fy - fh * .02, z);
@@ -116,10 +116,36 @@ export class Builder {
     if (flower) for (let k = 0; k < 7; k++) this.ball(.05 * s, flower, x + Math.cos(k * 2.4) * (.12 + k * .028) * s, y + (.36 - k * .022) * s, z + Math.sin(k * 2.4) * (.12 + k * .028) * s, 1, 1);
     return this;
   }
-  lamp(x, y, z, h = 2.3) { return this.cyl(.05, .08, h, 0x3b4654, x, y, z, 7).cyl(.13, .16, .15, 0x3b4654, x, y, z, 8).cyl(.2, .1, .1, 0x3b4654, x, y + h, z, 8).glow(.15, 0xfff0c4, x, y + h - .03, z); }
-  table(x, y, z, c) { this.cyl(.04, .04, .4, 0x777777, x, y, z, 6).cyl(.3, .3, .05, 0xffffff, x, y + .4, z, 12).cyl(.03, .03, 1.15, 0xeeeeee, x, y, z, 6).put(memo('cone8', () => new T.ConeGeometry(1, 1, 8)), c, x, y + 1.25, z, .72, .34, .72); for (const k of [0, 2.1, 4.2]) this.cyl(.11, .11, .26, 0x9a6a42, x + Math.cos(k) * .48, y, z + Math.sin(k) * .48, 8); return this; }
-  finish() {
-    const shade = g => { // zemine yakın kısımları hafif koyult: ucuz ortam gölgesi
+  lamp(x, y, z, h = 2.3) { return this.cyl(.026, .045, h, 0x3a4148, x, y, z, 8).cyl(.07, .08, .1, 0x3a4148, x, y, z, 10).pipe(.018, .42, 0x3a4148, x + .16, y + h, z, 'x', 6).box(.26, .035, .1, 0x3a4148, x + .34, y + h - .01, z).bar(.2, .014, .075, 0xfff0c4, x + .34, y + h - .022, z); }
+  /** Dilimli kumaş şemsiye: kaburgalar arasında kumaş sarkar */
+  parasol(x, y, z, r, c1, c2 = c1, h = .9) {
+    const S = 8, D = 5; for (let odd = 0; odd < 2; odd++) this.put(memo(`para${odd}`, () => { const p = [], ix = []; for (let s = odd; s < S; s += 2) { const o = p.length / 3; for (let i = 0; i <= D; i++) for (let j = 0; j <= 4; j++) { const k = i / D, u = j / 4, a = (s + u) / S * Math.PI * 2, sag = Math.sin(u * Math.PI) * k, q = k * (1 - sag * .075); p.push(Math.cos(a) * q, .42 * (1 - k * k * .92) - sag * .055, Math.sin(a) * q); if (i && j) { const e = o + i * 5 + j; ix.push(e, e - 5, e - 6, e, e - 6, e - 1, e, e - 6, e - 5, e, e - 1, e - 6); } } } const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(p, 3)); const n = []; for (let i = 0; i < p.length; i += 3) { const l = Math.hypot(p[i] * .9, 1, p[i + 2] * .9); n.push(p[i] * .9 / l, 1 / l, p[i + 2] * .9 / l); } g.setAttribute('normal', new T.Float32BufferAttribute(n, 3)); g.setIndex(ix); return g; }), odd ? c2 : c1, x, y + h - .3 * r, z, r, r * .8, r);
+    return this.cyl(.014, .016, h + .05, 0xd9d4c8, x, y, z, 7).ball(.022, 0xd9d4c8, x, y + h + .07, z, 1, 1);
+  }
+  lounger(x, y, z, ry = 0, c = 0xf4f1ea) { const s = Math.sin(ry), k = Math.cos(ry), p = (dx, dz) => [x + dx * k + dz * s, z - dx * s + dz * k]; let [a, b] = p(0, .08); this.box(.2, .03, .42, c, a, y + .09, b, ry);[a, b] = p(0, -.21); this.put(BOX, c, a, y + .17, b, .2, .025, .22, ry, .75); for (const u of [-.085, .085]) for (const v of [-.1, .26]) { [a, b] = p(u, v); this.box(.014, .09, .014, 0x8a6a48, a, y, b, ry); } return this; }
+  table(x, y, z, c) {
+    this.cyl(.12, .14, .02, 0x33383c, x, y, z, 12).cyl(.015, .015, .24, 0x33383c, x, y, z, 6).cyl(.17, .17, .018, 0xe9e4da, x, y + .24, z, 16).parasol(x, y, z, .62, c, c, .82);
+    for (const k of [.4, 2.5, 4.6]) { const cx = x + Math.cos(k) * .3, cz = z + Math.sin(k) * .3; this.box(.13, .015, .13, 0x9a6f45, cx, y + .14, cz, -k).put(BOX, 0x9a6f45, cx + Math.cos(k) * .065, y + .21, cz + Math.sin(k) * .065, .012, .15, .13, -k); for (const [u, v] of [[.05, .05], [-.05, .05], [.05, -.05], [-.05, -.05]]) this.box(.01, .14, .01, 0x33383c, cx + u, y, cz + v); }
+    return this;
+  }
+  /** Çatı donanımı: klima, baca, anten, güneş paneli, merdiven evi */
+  roofKit(w, d, y, x = 0, z = 0, o = {}) {
+    this.box(w - .12, .03, d - .12, 0x8d8b84, x, y, z).parapet(w - .06, d - .06, y, o.c ?? 0xd9d4c8, x, z, .2, .09); y += .03;
+    this.box(.62, .5, .7, o.c ?? 0xd9d4c8, x - w / 2 + .55, y, z - d / 2 + .6).box(.68, .05, .76, 0x77756f, x - w / 2 + .55, y + .5, z - d / 2 + .6).box(.24, .36, .02, 0x4c5459, x - w / 2 + .5, y, z - d / 2 + .96);
+    for (let i = 0; i < Math.floor(w * d / 7) + 1; i++) { const ax = x + (this.rnd() - .3) * w * .5, az = z + (this.rnd() - .5) * d * .55; this.box(.34, .22, .24, 0xc6cacb, ax, y + .04, az).cyl(.09, .09, .012, 0x3b4043, ax, y + .26, az, 14).box(.3, .16, .012, 0x6d7376, ax, y + .07, az + .121); }
+    this.cyl(.035, .035, .26, 0x9a9d9e, x + w * .3, y, z - d * .32, 8).cyl(.05, .05, .03, 0x8a8d8e, x + w * .3, y + .26, z - d * .32, 8).cyl(.006, .01, .8, 0xaab0b3, x - w * .2, y + .5, z - d * .34, 5).box(.26, .008, .008, 0xaab0b3, x - w * .2, y + 1.15, z - d * .34).box(.18, .008, .008, 0xaab0b3, x - w * .2, y + 1.02, z - d * .34);
+    if (o.solar !== false && w > 3) for (let i = 0; i < 3; i++) { this.put(BOX, 0x14233c, x + w * .28 - i * .56, y + .15, z + d * .28, .5, .02, .34, 0, .45, 0, 0); this.box(.44, .1, .02, 0x9aa0a4, x + w * .28 - i * .56, y, z + d * .28 - .12); }
+    return this;
+  }
+  /** Balkon: döşeme, demir korkuluk, saksı */
+  balcony(w, x, y, z, axis = 'z', o = {}) {
+    const dep = .42, f = axis === 'z', c = o.c ?? 0xe9e4da, rc = o.rail ?? 0x2f3437, n = Math.round(w / .1), P = (u, v) => f ? [x + u, z + v] : [x + v, z + u], bx = (su, h, sv, col, u, yy, v) => { const [a, b] = P(u, v); this.box(f ? su : sv, h, f ? sv : su, col, a, yy, b); };
+    bx(w, .07, dep, c, 0, y, dep / 2); if (o.glass) { const [a, b] = P(0, dep - .02); this.pane(f ? w : .015, .3, f ? .015 : w, a, y + .08, b, 0x9cc4cf, 0); } else for (let i = 0; i <= n; i++) bx(.01, .3, .01, rc, -w / 2 + w / n * i, y + .07, dep - .02);
+    for (const s of [-1, 1]) for (let i = 1; i < 4; i++) bx(.01, .3, .01, rc, s * w / 2, y + .07, i * .1); bx(w + .02, .02, .02, rc, 0, y + .37, dep - .02); for (const s of [-1, 1]) bx(.02, .02, dep, rc, s * w / 2, y + .37, dep / 2);
+    if (this.rnd() < .5) { const [a, b] = P(w * .28, dep * .55); this.cyl(.05, .04, .08, 0xa4583a, a, y + .07, b, 8); this.plant(6, a, y + .12, b, .32); } return this;
+  }
+  finish(plain) {
+    const shade = g => { if (plain) { g.computeBoundingSphere(); return g; } // zemine yakın kısımları hafif koyult: ucuz ortam gölgesi
       const p = g.attributes.position, c = g.attributes.color;
       for (let i = 0; i < p.count; i++) { const k = .78 + .22 * Math.min(1, Math.max(0, p.getY(i)) / 1.6); c.setXYZ(i, c.getX(i) * k, c.getY(i) * k, c.getZ(i) * k); }
       g.computeBoundingSphere(); return g;
