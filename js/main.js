@@ -1,0 +1,146 @@
+// Oyun akışı: motor (C++) ↔ şehir (three.js) ↔ arayüz
+import { loadEngine } from './engine.js';
+import { BIZ, LOTS, LOT_IS, LOT_UNI, RES, MISSIONS, fmt, tl, dur, tierOf } from './data.js';
+import { play, unlock, setSound } from './sound.js';
+
+const $ = id => document.getElementById(id), el = (h) => { const t = document.createElement('template'); t.innerHTML = h.trim(); return t.content.firstChild; };
+const today = (d = 0) => new Date(Date.now() - d * 864e5).toLocaleDateString('en-CA');
+let g, x, world = null, tab = null, sel = -1, mode = 1, giftAt = 70, built = [];
+
+const income = () => { let t = 0; for (let i = 0; i < 10; i++) if (g.lv(i)) t += x.biz_rev(i) / x.biz_cycle(i); return t; };
+const reward = r => Math.max(r, x.rps() * 45);
+const dailyReward = n => Math.max(200 * n, x.rps() * 120 * n);
+const buyN = i => mode === 'max' ? Math.max(1, x.biz_max(i)) : mode === 'hedef' ? x.next_milestone(g.lv(i)) - g.lv(i) : mode;
+
+function toast(t, big) { const e = el(`<div class="toast${big ? ' big' : ''}">${t}</div>`); $('toasts').append(e); while ($('toasts').children.length > 3) $('toasts').firstChild.remove(); setTimeout(() => e.remove(), 3000); }
+function modal(h, buttons) { $('modalIn').innerHTML = h; for (const [t, f, c = ''] of buttons) { const b = el(`<button class="btn wide ${c}" style="margin-top:9px">${t}</button>`); b.onclick = () => { $('modal').hidden = true; f && f(); }; $('modalIn').append(b); } $('modal').hidden = false; }
+function fly(px, py, t) { const e = el(`<div class="fly" style="left:${px}px;top:${py}px">${t}</div>`); $('tags').append(e); setTimeout(() => e.remove(), 1100); }
+
+// ---------- şehir eşitleme ----------
+function syncCity(anim = false) {
+  if (!world) return;
+  LOTS.forEach((l, i) => {
+    let kind = l.id, tier;
+    if (i < 10) { const v = g.lv(i); if (!v) kind = 'arsa'; tier = v ? tierOf(v) : 0; }
+    else if (i === LOT_IS) tier = Math.min(4, Math.floor(x.level() / 6)); else { let s = 0; for (let j = 0; j < 6; j++) s += g.res(j); tier = Math.min(4, Math.floor(s / 5)); }
+    const k = kind + tier; if (built[i] === k) return; const was = built[i]; built[i] = k; world.setLot(i, kind, tier, anim && !!was);
+    if (anim && was && i < 10 && kind !== 'arsa') { play('build'); if (tier) toast(`${l.name} büyüdü! Gelir ×2`, true); }
+  });
+  if (world.setDevelopment(g.totalLv(), anim) && anim) toast('Şehir gelişiyor: yeni gökdelen yükseldi 🏗️', true);
+}
+
+// ---------- eylemler ----------
+function collect(i) { const v = x.collect(i); if (!v) return; play('coin'); if (world) { const p = world.lotScreen(i); fly(p.x, p.y, '+' + tl(v)); world.burst(i, 9); } }
+function buy(i, n) {
+  const first = !g.lv(i), a = g.lv(i), m = x.next_milestone(a); if (!x.buy(i, n)) { play('no'); return; }
+  play('buy'); if (first) toast(`${BIZ[i].name} açıldı!`, true); else if (g.lv(i) >= m && tierOf(a) === tierOf(g.lv(i))) { toast(`${BIZ[i].name} ${m}. seviye: gelir ×2`, true); play('star'); }
+  world?.burst(i, 5); syncCity(true); draw(true); g.save();
+}
+function hire(i) { if (!x.hire(i)) return play('no'); play('star'); toast(`${BIZ[i].man} işe başladı. Gelir artık otomatik.`); draw(true); g.save(); }
+function work(e) { const v = x.work(), b = $('work'); if (!v) { play('no'); b.classList.add('no'); setTimeout(() => b.classList.remove('no'), 250); return; } play('tap'); const r = b.getBoundingClientRect(); fly(r.left + r.width / 2 + (Math.random() - .5) * 50, r.top - 4, '+' + tl(v)); if (world && Math.random() < .5) world.burst(LOT_IS, 2); }
+function mission() { const m = MISSIONS[g.meta.mission]; if (!m) return open('mis'); if (m.now(g) < m.goal) return hint(g.meta.mission); const r = reward(m.r); x.add_money(r); g.meta.mission++; play('star'); toast(`Görev tamam: +${tl(r)}`, true); g.save(); draw(true); }
+function hint(k) { const t = MISSIONS[k].t, i = BIZ.findIndex(b => t.toLocaleLowerCase('tr').startsWith(b.name.split(' ')[0].toLocaleLowerCase('tr').replace(/k$/, ''))); if (i >= 0) pick(i); else open(/araştırma/.test(t) ? 'res' : /şehre/.test(t) ? 'city' : 'biz'); }
+function daily() { if (g.meta.day === today()) return; g.meta.streak = g.meta.day === today(1) ? g.meta.streak % 7 + 1 : 1; g.meta.day = today(); const r = dailyReward(g.meta.streak); x.add_money(r); play('star'); toast(`${g.meta.streak}. gün ödülü: +${tl(r)}`, true); g.save(); draw(true); }
+function gift() { if (!world) return; world.stopBalloon(); giftAt = 130 + Math.random() * 90; play('star'); const c = Math.max(100, x.rps() * 60, x.work_reward() * 6); modal(`<div class="e">🎈</div><h2>Balondan hediye çıktı</h2><p>Birini seç.</p>`, [[`+${tl(c)} nakit`, () => { x.add_money(c); play('coin'); draw(true); }], ['60 saniye boyunca gelir ×3', () => { x.boost(3, 60); play('star'); draw(true); }, 'gold']]); }
+
+// ---------- paneller ----------
+function open(t) { tab = t; if (t !== 'one') sel = -1; $('sheet').classList.toggle('open', !!t); $('sheet').scrollTop = 0; for (const b of document.querySelectorAll('#bar [data-tab]')) b.classList.toggle('on', b.dataset.tab === t); draw(true); }
+function pick(i) { if (i === LOT_UNI) { world?.focus(i); return open('res'); } if (i === LOT_IS) { world?.focus(i, false); open(null); return work(); } if (g.pend(i) > 0) collect(i); sel = i; world?.focus(i); open('one'); }
+const X = '<button class="x" data-a="close" aria-label="Kapat">✕</button>';
+const modes = () => `<div class="mode">${[1, 10, 'hedef', 'max'].map(m => `<button data-a="mode" data-m="${m}" class="${m == mode ? 'on' : ''}">${m === 'hedef' ? 'Hedef' : m === 'max' ? 'Maks' : '×' + m}</button>`).join('')}</div>`;
+const V = {
+  biz() {
+    let next = 0; return `<div class="hd"><h2>İşletmeler</h2>${modes()}${X}</div>` + BIZ.map((b, i) => {
+      const v = g.lv(i), n = v ? buyN(i) : 1, c = x.biz_cost(i, n), m = x.next_milestone(v), p = v < 10 ? 0 : v < 25 ? 10 : v < 50 ? 25 : v < 100 ? 50 : m - 50; if (!v && next++ > 1) return '';
+      return `<div class="row"><button class="ic" data-a="go" data-i="${i}" aria-label="${b.name} göster">${b.icon}${v ? `<span>${v}</span>` : ''}</button><div><b>${b.name}</b><small>${v ? `${tl(x.biz_rev(i) / x.biz_cycle(i))}/sn${g.man(i) ? '' : ', elle topla'}` : b.desc}</small>${v ? `<div class="ms"><u style="width:${(v - p) / (m - p) * 100}%"></u></div>` : ''}</div><div class="act"><button class="btn" data-a="buy" data-i="${i}" data-n="${n}" ${c > g.S[1] ? 'disabled' : ''}>${tl(c)}<small>${v ? '+' + n + ' seviye' : 'Satın al'}</small></button></div></div>`;
+    }).join('');
+  },
+  one() {
+    const i = sel, b = BIZ[i], v = g.lv(i);
+    if (!v) { const c = x.biz_cost(i, 1); return `<div class="hd"><h2>${b.icon} ${b.name}</h2>${X}</div><div class="card"><p>${b.desc} Açınca her ${dur(x.biz_cycle(i))} için ${tl(x.biz_rev(i) || [10, 52, 280, 1700, 9e3, 52e3, 31e4, 19e5, 13e6, 95e6][i] * x.global_mult())} kazandırır.</p><button class="btn wide" data-a="buy" data-i="${i}" data-n="1" ${c > g.S[1] ? 'disabled' : ''}>Satın al: ${tl(c)}</button></div>`; }
+    const n = buyN(i), c = x.biz_cost(i, n), mc = x.manager_cost(i), m = x.next_milestone(v);
+    return `<div class="hd"><h2>${b.icon} ${b.name}</h2>${modes()}${X}</div><div class="card"><div class="stats" style="margin-top:0"><div><small>Seviye</small><b>${v}</b></div><div><small>Kazanç</small><b>${tl(x.biz_rev(i))}</b></div><div><small>Süre</small><b>${x.biz_cycle(i).toLocaleString('tr-TR', { maximumFractionDigits: 1 })} sn</b></div></div>
+      <div class="tiers">${[10, 25, 50, 100].map(k => `<span class="${v >= k ? 'on' : ''}">${v >= k ? '★' : ''} ${k}</span>`).join('')}</div><p>${m}. seviyede gelir ikiye katlanır${m <= 100 ? ' ve bina büyür' : ''}.</p>
+      <div class="two"><button class="btn" data-a="buy" data-i="${i}" data-n="${n}" ${c > g.S[1] ? 'disabled' : ''}>${tl(c)}<small>+${n} seviye</small></button>${g.man(i) ? `<button class="btn gold" disabled>${b.man}<small>Çalışıyor</small></button>` : `<button class="btn gold" data-a="hire" data-i="${i}" ${mc > g.S[1] ? 'disabled' : ''}>${tl(mc)}<small>Müdür al, otomatik topla</small></button>`}</div></div>`;
+  },
+  res() { return `<div class="hd"><h2>🎓 Araştırma</h2>${X}</div>` + RES.map((r, j) => { const c = x.r_cost(j); return `<div class="row"><div class="ic">${r.icon}<span>${g.res(j)}/${x.r_max(j)}</span></div><div><b>${r.name}</b><small>${r.desc}</small></div><button class="btn" data-a="res" data-i="${j}" ${c < 0 || c > g.S[1] ? 'disabled' : ''}>${c < 0 ? 'Tamam' : tl(c)}<small>${c < 0 ? 'en üst seviye' : 'Geliştir'}</small></button></div>`; }).join(''); },
+  mis() {
+    const got = g.meta.day === today(), n = got ? g.meta.streak : g.meta.day === today(1) ? g.meta.streak % 7 + 1 : 1, k = g.meta.mission;
+    return `<div class="hd"><h2>🎁 Ödüller</h2>${X}</div><div class="card"><h3>Günlük ödül</h3><p>Her gün gel, ödül büyüsün.</p><div class="days">${[1, 2, 3, 4, 5, 6, 7].map(d => `<span class="${d < n || (got && d === n) ? 'ok' : d === n ? 'now' : ''}">${d < n || (got && d === n) ? '✓' : d + '. gün'}</span>`).join('')}</div><button class="btn wide gold" data-a="daily" ${got ? 'disabled' : ''}>${got ? 'Yarın yine gel' : 'Al: ' + tl(dailyReward(n))}</button></div>`
+      + MISSIONS.slice(k, k + 4).map((m, q) => `<div class="row"><div class="ic">${q ? '🔒' : '🎯'}</div><div><b>${m.t}</b><small>${fmt(Math.min(m.now(g), m.goal))} / ${fmt(m.goal)}</small><div class="ms"><u style="width:${Math.min(1, m.now(g) / m.goal) * 100}%"></u></div></div><button class="btn" data-a="mission" ${q || m.now(g) < m.goal ? 'disabled' : ''}>${tl(reward(m.r))}<small>Ödülü al</small></button></div>`).join('') + (k >= MISSIONS.length ? '<div class="card"><h3>Bütün görevler bitti</h3><p>Sen artık gerçek bir patronsun.</p></div>' : '');
+  },
+  city() {
+    const s = x.star_gain(), seg = (a, k, o) => `<div class="mode">${o.map(([v, t]) => `<button data-a="${a}" data-m="${v}" class="${String(k) === String(v) ? 'on' : ''}">${t}</button>`).join('')}</div>`;
+    return `<div class="hd"><h2>🌍 Şehrim</h2>${X}</div><div class="card"><div class="stats" style="margin-top:0"><div><small>Toplam seviye</small><b>${g.totalLv()}</b></div><div><small>Bu şehirde</small><b>${tl(g.S[2])}</b></div><div><small>Yıldız</small><b>⭐ ${fmt(g.S[6])}</b></div></div>
+      <h3>Yeni şehre yatırım yap</h3><p>${s ? `Şehri devret, ${fmt(s)} yıldız kazan. İşletmeler, müdürler ve araştırmalar sıfırlanır; her yıldız geliri kalıcı olarak %5 artırır.` : `Bu şehirde ${tl(1e11)} kazanınca açılır. Her yıldız geliri kalıcı olarak %5 artırır.`}</p><button class="btn wide gold" data-a="prestige" ${s ? '' : 'disabled'}>${s ? `Devret: +${fmt(s)} ⭐` : 'Henüz hazır değil'}</button></div>
+      <div class="card"><div class="opt"><span>Gökyüzü</span>${seg('sky', g.meta.sky, [['auto', 'Otomatik'], ['gunduz', 'Gündüz'], ['gece', 'Gece']])}</div><div class="opt"><span>Ses</span>${seg('sound', g.meta.sound, [['true', 'Açık'], ['false', 'Kapalı']])}</div><div class="opt"><span>Kamera</span><button class="btn dark" data-a="over">Şehri göster</button></div><div class="opt"><span>Oyunu baştan başlat</span><button class="btn dark" data-a="wipe">Sıfırla</button></div></div>`;
+  },
+};
+let lastHTML = '';
+function draw(force) {
+  if (!tab) return; const h = V[tab](); if (!force && h === lastHTML) return; lastHTML = h; $('sheetIn').innerHTML = h;
+}
+// Panel yenilenirken dokunuş kaybolmasın diye basılıyken çizim durur
+let held = false; addEventListener('pointerdown', () => { held = true; unlock(); }, true); for (const n of ['pointerup', 'pointercancel']) addEventListener(n, () => setTimeout(() => { held = false; }, 60), true);
+
+const ACT = {
+  close: () => open(null), go: d => pick(+d.i), buy: d => buy(+d.i, +d.n), hire: d => hire(+d.i), mission, daily,
+  mode: d => { mode = isNaN(d.m) ? d.m : +d.m; draw(true); },
+  res: d => { if (x.research(+d.i)) { play('star'); syncCity(true); g.save(); } else play('no'); draw(true); },
+  sky: d => { g.meta.sky = d.m; if (world) world.mode = d.m; g.save(); draw(true); }, sound: d => { g.meta.sound = d.m === 'true'; setSound(g.meta.sound); g.save(); draw(true); play('tap'); },
+  over: () => { world?.overview(); open(null); },
+  prestige: () => modal(`<div class="e">🌍</div><h2>Şehri devrediyorsun</h2><p>İşletmeler, müdürler ve araştırmalar sıfırlanır. ${fmt(x.star_gain())} yıldız kalıcı olarak senin olur.</p>`, [['Devret', () => { if (x.prestige()) { play('star'); for (const t of world?.towers || []) t.g.visible = false; syncCity(true); g.save(); open(null); world?.overview(); toast('Yeni şehrine hoş geldin, patron!', true); } }, 'gold'], ['Vazgeç', null, 'dark']]),
+  wipe: () => modal('<div class="e">⚠️</div><h2>Bütün ilerleme silinsin mi?</h2><p>Para, işletmeler ve yıldızlar geri gelmez.</p>', [['Vazgeç', null], ['Sil ve baştan başla', () => { g.wipe(); g.save(); location.reload(); }, 'dark']]),
+};
+$('sheet').addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b && !b.disabled) ACT[b.dataset.a](b.dataset); });
+$('bar').addEventListener('click', e => { const b = e.target.closest('[data-tab]'); if (b) { play('tap'); open(tab === b.dataset.tab ? null : b.dataset.tab); } });
+$('work').addEventListener('click', work); $('mission').onclick = mission; $('lvl').onclick = () => open('city');
+
+// ---------- etiketler ----------
+const tags = LOTS.map((l, i) => { const e = el('<div class="tag"><div><button class="coin" hidden>₺</button><span class="up" hidden>↑</span><span class="chip"><span></span><u></u></span></div></div>'); const q = { e, coin: e.querySelector('.coin'), up: e.querySelector('.up'), t: e.querySelector('.chip span'), u: e.querySelector('u'), last: '' }; q.coin.setAttribute('aria-label', l.name + ' gelirini topla'); q.coin.onclick = () => collect(i); $('tags').append(e); return q; });
+const giftTag = el('<div class="tag" hidden><div><button class="gift">🎁 Dokun</button></div></div>'); $('tags').append(giftTag); giftTag.querySelector('button').onclick = gift;
+function drawTags(slow) {
+  const far = world.cam.dist > 118;
+  LOTS.forEach((l, i) => {
+    const q = tags[i], p = world.lotScreen(i), off = p.x < -70 || p.x > world.w + 70 || p.y < 10 || p.y > world.h + 60; q.e.style.visibility = off ? 'hidden' : ''; if (off) return;
+    q.e.style.transform = `translate(${p.x.toFixed(1)}px,${p.y.toFixed(1)}px)`;
+    if (i < 10) { q.u.style.transform = `scaleX(${g.lv(i) ? Math.min(1, x.biz_cycle(i) < .6 && g.man(i) ? 1 : g.prog(i)) : 0})`; q.coin.hidden = !(g.pend(i) > 0); }
+    if (!slow) return;
+    const v = i < 10 ? g.lv(i) : 1, c = i < 10 ? x.biz_cost(i, 1) : 0, can = i < 10 && c <= g.S[1];
+    q.e.classList.toggle('sale', !v); q.e.classList.toggle('can', !v && can); q.up.hidden = !(v && can && i < 10) || far;
+    const t = i === LOT_UNI ? '🎓 Araştırma' : i === LOT_IS ? '💼 Çalış' : v ? (far ? `${v}` : `${l.name} ${v}`) : (far && !can ? '🔒' : `${l.icon} ${tl(c)}`); if (t !== q.last) q.t.textContent = q.last = t;
+  });
+  const b = world.balloon; giftTag.hidden = !b?.visible; if (b?.visible) { const p = world.project(b.position.x, b.position.y + 9, b.position.z); giftTag.style.transform = `translate(${Math.max(60, Math.min(world.w - 60, p.x))}px,${Math.max(185, Math.min(world.h - 150, p.y))}px)`; }
+}
+function hud() {
+  $('money').textContent = tl(g.S[1]); $('rate').textContent = `${tl(x.rps())}/sn`; $('lvlNo').textContent = x.level(); $('lvlRing').style.setProperty('--p', x.level_progress() * 100 + '%');
+  $('stars').hidden = !g.S[6]; $('stars').textContent = '⭐ ' + fmt(g.S[6]); $('boost').hidden = !(g.S[7] > 0); $('boost').textContent = `×${g.S[8]} gelir ${Math.ceil(g.S[7])} sn`;
+  $('workR').textContent = '+' + tl(x.work_reward()); $('energy').style.width = g.S[4] / x.energy_max() * 100 + '%';
+  const m = MISSIONS[g.meta.mission], box = $('mission'); box.hidden = !m || !!tab && innerWidth < 760; if (m) { const k = Math.min(1, m.now(g) / m.goal); $('mText').textContent = m.t; $('mBar').style.width = k * 100 + '%'; $('mRew').textContent = k >= 1 ? 'Ödülü al' : tl(reward(m.r)); $('mIcon').textContent = k >= 1 ? '🏆' : '🎯'; box.classList.toggle('done', k >= 1); }
+  const badge = { biz: BIZ.filter((b, i) => x.biz_cost(i, 1) <= g.S[1]).length, res: RES.filter((r, j) => { const c = x.r_cost(j); return c > 0 && c <= g.S[1]; }).length, mis: +(g.meta.day !== today()) + +(m ? m.now(g) >= m.goal : 0), city: +(x.star_gain() > 0) };
+  for (const k in badge) { const s = document.querySelector(`[data-tab=${k}] sup`); s.hidden = !badge[k]; s.textContent = badge[k]; }
+}
+
+// ---------- başlat ----------
+let prev = 0, slow = 0, saveT = 0, gone = 0;
+function frame(t) {
+  requestAnimationFrame(frame); const dt = Math.min(.25, (t - prev) / 1000 || 0); prev = t; x.tick(dt); slow += dt; saveT += dt; const s = slow > .15;
+  if (world) { giftAt -= dt; if (giftAt < 0 && g.totalLv() > 3) { world.startBalloon(); giftAt = 170; } world.update(dt); drawTags(s); }
+  if (s) { slow = 0; hud(); if (!held && $('modal').hidden) draw(); }
+  if (saveT > 5) { saveT = 0; g.save(); }
+}
+function welcome(sec) { const v = sec > 60 ? x.offline_income(sec) : 0; if (!v) return; const cut = sec > x.offline_cap(); modal(`<div class="e">🌙</div><h2>Sen yokken müdürler çalıştı</h2><p>${dur(Math.min(sec, x.offline_cap()))} boyunca biriken gelir${cut ? ' (süre sınırına ulaştın; Gece Vardiyası araştırması süreyi uzatır)' : ''}.</p><div class="big">+${tl(v)}</div>`, [['Topla', () => { x.add_money(v); play('coin'); g.save(); }]]); }
+document.addEventListener('visibilitychange', () => { if (!g) return; if (document.hidden) { gone = Date.now(); g.save(); } else if (gone) { const s = (Date.now() - gone) / 1000; gone = 0; if (s > 60 && $('modal').hidden) welcome(s); } });
+addEventListener('pagehide', () => g?.save());
+
+(async () => {
+  try { g = await loadEngine(); x = g.x; } catch (e) { console.error(e); $('loadT').textContent = 'Oyun motoru yüklenemedi. Bağlantını kontrol edip sayfayı yenile.'; return; }
+  setSound(g.meta.sound);
+  try {
+    const { World } = await import('./world.js'); const w = new World($('view'), LOTS, k => { $('loadB').style.width = k * 100 + '%'; }); await w.load(); world = w; w.mode = g.meta.sky;
+    w.handlers.lot = pick; w.handlers.balloon = gift; w.handlers.empty = () => open(null); syncCity(false); w.update(.016);
+  } catch (e) { console.error(e); world = null; $('tags').hidden = true; toast('3B şehir bu cihazda açılamadı; oyunu listeden oynayabilirsin.'); }
+  window.__game = { g, world, syncCity, open, pick }; // tarayıcı sınamaları için
+  $('load').classList.add('off'); setTimeout(() => $('load').remove(), 600); requestAnimationFrame(frame); hud();
+  if (!world) open('biz'); if (g.migrated) toast('Eski kaydın yeni oyuna taşındı', true); welcome(g.away);
+})();
