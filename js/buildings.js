@@ -1,6 +1,6 @@
 // 12 özel bina. Her biri kademeyle (0-4) büyür: 10, 25, 50 ve 100. seviyede yeni kat, süs ve ışık kazanır.
 // Kamera +x/+z yönünden baktığı için tabelalar ve vitrinler o iki yüzdedir.
-import { Builder } from './build.js?v=24';
+import { Builder } from './build.js?v=25';
 
 const GRASS = 0x86c25a, PAVE = 0xe3d9c6, PAVE2 = 0xcdbfa8, GOLD = 0xf2bb3f;
 const sign = (text, w, h, x, y, z, o = {}) => ({ text, w, h, x, y, z, axis: 'z', bg: '#1d3557', fg: '#fff', ...o });
@@ -233,6 +233,32 @@ const F = {
     for (const [x, z, c] of [[1.4, 0, 0xe3a72a], [-14.4, -.6, 0xf2f4f5], [-9, .3, 0xb3352c]].slice(0, 1 + Math.min(2, t))) b.box(1.3, .4, .7, c, x, .15, z).box(.45, .4, .66, 0x2a3a46, x + .35, .55, z);
     for (let i = 0; i < 6; i++) b.lamp(-24 + i * 9.4, .05, -8.3, 3.4); for (let i = 0; i < 12; i++) if (Math.abs(-27 + i * 5 - 28) > 4) b.bush(-27 + i * 5, .05, -8.6, 1.5);
     return [sign('HAVAALANI', 6.4, 1, x0, 3.9, -3.7, { bg: '#c8102e' })];
+  },
+  cami(b) { // Osmanlı üslubu: merkez kubbe, yarım kubbeler, son cemaat yeri, şadırvan, iki minare
+    const S = 0xe9e0cf, S2 = 0xd6cbb6, L = 0x74858f, G = GOLD, rib = new T.TorusGeometry(1, .011, 4, 20, Math.PI), X = -1, Z = -1.5;
+    const alem = (x, y, z, s = 1) => b.cyl(.02 * s, .03 * s, .5 * s, G, x, y, z, 8).ball(.085 * s, G, x, y + .16 * s, z, 1, 2).ball(.055 * s, G, x, y + .32 * s, z, 1, 2).put(new T.TorusGeometry(1, .22, 6, 18, Math.PI * 1.45), G, x, y + .62 * s, z, .1 * s, .1 * s, .1 * s, Math.PI / 4, 0, -Math.PI * .72 - Math.PI / 2 + Math.PI * .5);
+    const kubbe = (r, x, y, z, sy = .82, n = 6) => { b.cyl(r * 1.05, r * 1.05, .1, S2, x, y - .08, z, 28).dome(r, L, x, y, z, sy); for (let i = 0; i < n; i++) b.put(rib, 0x8b9aa3, x, y, z, r * 1.004, r * sy * 1.004, r * 1.004, i * Math.PI / n); };
+    const pencere = (x, y, z, w, h, yon, isik = .3) => { const d = .05; if (yon === 'z') b.box(w + .14, h + .1, .06, 0xf6f0e2, x, y - .05, z).pipe(w / 2 + .07, .06, 0xf6f0e2, x, y + h, z, 'z', 18).pane(w, h, d, x, y, z + .03, 0x3f6d86, isik).pipe(w / 2, .1, 0x3f6d86, x, y + h, z, 'z', 18); else b.box(.06, h + .1, w + .14, 0xf6f0e2, x, y - .05, z).pipe(w / 2 + .07, .06, 0xf6f0e2, x, y + h, z, 'x', 18).pane(d, h, w, x + .03, y, z, 0x3f6d86, isik).pipe(w / 2, .1, 0x3f6d86, x, y + h, z, 'x', 18); };
+    ground(b, 0xe3d9c6, 0xd6c5a5); b.slab(7.2, 6.6, .3, S2, X, .1, Z, .15);
+    b.box(6, 3, 5.4, S, X, .4, Z).box(6.2, .14, 5.6, S2, X, 3.3, Z).box(6.1, .1, 5.5, S2, X, 1.75, Z); // harim
+    for (const u of [-2.2, -1.1, 1.1, 2.2]) pencere(X + u, 2.15, Z + 2.71, .5, .6, 'z', .25 + b.rnd() * .5); for (const u of [-1.9, -.65, .65, 1.9]) { pencere(X + 3.01, 2.15, Z + u, .5, .6, 'x', b.rnd()); pencere(X + 3.01, .75, Z + u, .52, .62, 'x', b.rnd()); }
+    b.box(4.7, 1, 4.5, S, X, 3.44, Z).box(4.85, .1, 4.65, S2, X, 4.4, Z); // ayak
+    for (const [dx, dz] of [[2.05, 0], [-2.05, 0], [0, 1.95], [0, -1.95]]) kubbe(1.22, X + dx, 3.55, Z + dz, .8, 4);
+    for (const dx of [-1, 1]) for (const dz of [-1, 1]) { b.cyl(.62, .62, .3, S, X + dx * 2.4, 3.44, Z + dz * 2.1, 16); kubbe(.6, X + dx * 2.4, 3.78, Z + dz * 2.1, .85, 3); b.cyl(.2, .24, 1.35, S, X + dx * 2, 4.4, Z + dz * 1.95, 8).put(new T.ConeGeometry(1, 1, 8), L, X + dx * 2, 6, Z + dz * 1.95, .27, .5, .27); }
+    b.cyl(2.1, 2.14, .8, S, X, 4.45, Z, 32); for (let i = 0; i < 16; i++) { const a = (i + .5) / 16 * Math.PI * 2, c = Math.cos(a), s = Math.sin(a); b.put(new T.BoxGeometry(1, 1, 1), 0x3f6d86, X + c * 2.12, 4.86, Z + s * 2.12, .05, .46, .3, -a, 0, 0, i % 3 ? .3 : .9); b.box(.12, .78, .12, S2, X + Math.cos(a + .196) * 2.14, 4.46, Z + Math.sin(a + .196) * 2.14, -a); }
+    kubbe(2.12, X, 5.3, Z, .84, 12); alem(X, 7.06, Z, 1.5);
+    const pz = Z + 3.6; // son cemaat yeri
+    b.slab(6.4, 1.9, .3, S2, X, .1, pz, .1).box(6.4, .32, 1.75, S, X, 2, pz).box(6.5, .07, 1.85, S2, X, 2.32, pz);
+    for (let i = 0; i < 6; i++) { const x = X - 3 + i * 1.2; b.cyl(.085, .1, 1.5, 0xf2ede2, x, .4, pz + .75, 14).box(.27, .12, .27, S2, x, 1.88, pz + .75).box(.25, .08, .25, S2, x, .38, pz + .75); }
+    for (let i = 0; i < 5; i++) { const x = X - 2.4 + i * 1.2; b.put(new T.TorusGeometry(1, .13, 6, 16, Math.PI), i % 2 ? 0xa65a4a : S, x, 1.62, pz + .75, .5, .42, .8); kubbe(.52, x, 2.4, pz, .8, 3); } b.cyl(.085, .1, 1.5, 0xf2ede2, X + 3, .4, pz - .1, 14);
+    b.box(1.1, 1.6, .1, 0xf6f0e2, X, .4, Z + 2.74).box(.78, 1.3, .1, 0x5b3a22, X, .4, Z + 2.79).box(.02, 1.3, .12, 0x2e1c10, X, .4, Z + 2.8).box(.9, .2, .1, 0x1f6f78, X, 1.74, Z + 2.8);
+    for (const [x, z] of [[X + 3.35, Z + 2.95], [X - 3.35, Z + 2.95]]) { // minareler
+      b.box(.95, 2.6, .95, S, x, .1, z).box(1.05, .12, 1.05, S2, x, 2.6, z).cyl(.32, .46, .7, S, x, 2.7, z, 12).cyl(.27, .31, 4, S, x, 3.4, z, 16); for (let i = 0; i < 8; i++) { const a = i / 8 * 6.283; b.box(.035, 3.9, .035, S2, x + Math.cos(a) * .295, 3.42, z + Math.sin(a) * .295); }
+      for (const y of [5.9, 7.4]) { b.cyl(.56, .28, .34, S2, x, y, z, 16).cyl(.6, .6, .06, S, x, y + .34, z, 16).torus(.56, .02, 0xf6f0e2, x, y + .66, z, Math.PI / 2); for (let i = 0; i < 16; i++) { const a = i / 16 * 6.283; b.box(.035, .27, .035, 0xf6f0e2, x + Math.cos(a) * .56, y + .39, z + Math.sin(a) * .56); if (i % 2) b.glow(.035, 0xfff0b8, x + Math.cos(a) * .62, y + .33, z + Math.sin(a) * .62); } for (let i = 0; i < 4; i++) { const a = i * 1.571 + .78; b.pipe(.055, .2, 0x9aa3ab, x + Math.cos(a) * .42, y + .78, z + Math.sin(a) * .42, 'z', 10); } }
+      b.cyl(.23, .26, 1.8, S, x, 7.4, z, 16).cyl(.32, .27, .12, S2, x, 9.2, z, 16).put(new T.ConeGeometry(1, 1, 20), L, x, 10.1, z, .31, 1.6, .31); alem(x, 10.85, z, .9); }
+    b.cyl(.95, 1, .14, S2, 3.1, .12, 2.6, 8).cyl(.42, .46, .55, 0xf2ede2, 3.1, .26, 2.6, 8).cyl(.38, .38, .03, 0x5bc8e8, 3.1, .8, 2.6, 8); for (let i = 0; i < 8; i++) { const a = i / 8 * 6.283; b.cyl(.04, .05, 1.2, 0xf2ede2, 3.1 + Math.cos(a) * .85, .26, 2.6 + Math.sin(a) * .85, 8); } b.cyl(1, 1, .12, S, 3.1, 1.44, 2.6, 8); kubbe(.92, 3.1, 1.6, 2.6, .6, 4); alem(3.1, 2.14, 2.6, .6); // şadırvan
+    b.tree(3.7, .1, -3.9, 1.05, 1).tree(3.9, .1, -.4, .8, 1).tree(-4.1, .1, 4, .7, 3).tree(3.9, .1, 4.3, .5, 3); planter(b, 1.4, 4.35, 2, .4, 0xd23b4b); planter(b, -2.9, 4.35, 1.6, .4, 0xf2ede2); b.lamp(4.2, .1, 1); b.lamp(-.1, .1, 4.2);
+    return [];
   },
   bos(b, t) { // satılık rıhtım
     b.box(.14, 1.9, .14, 0x6d757b, -1.6, .1, 1.6).box(.14, 1.9, .14, 0x6d757b, 1.6, .1, 1.6).box(4.4, 1.7, .1, 0xffffff, 0, 1.4, 1.68);

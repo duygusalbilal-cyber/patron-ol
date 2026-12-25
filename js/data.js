@@ -13,8 +13,8 @@ export const BIZ = [
   { id: 'liman', name: 'Liman', icon: '⚓', x: 53, z: -13, hw: 8, hd: 13, sea: 1, man: 'Kaptan Rıza', desc: 'Konteyner gemileri şehrine yanaşsın.' },
   { id: 'hava', name: 'Havaalanı', icon: '✈️', x: 0, z: 68, hw: 32, hd: 9, sea: 1, man: 'Pilot Elif', desc: 'Uçaklar kalkar, turist ve para gelir.' },
 ];
-export const LOTS = [...BIZ, { id: 'is', name: 'İş Merkezi', icon: '💼', c: 2, r: 2 }, { id: 'uni', name: 'Üniversite', icon: '🎓', c: 1, r: 3 }];
-export const LOT_IS = 12, LOT_UNI = 13, NB = BIZ.length;
+export const LOTS = [...BIZ, { id: 'is', name: 'İş Merkezi', icon: '💼', c: 2, r: 2 }, { id: 'uni', name: 'Üniversite', icon: '🎓', c: 1, r: 3 }, { id: 'cami', name: 'Cami', icon: '🕌', c: 4, r: 2 }];
+export const LOT_IS = 12, LOT_UNI = 13, LOT_CAMI = 14, NB = BIZ.length;
 // Listede ucuzdan pahalıya sıra (motor sırası eski kayıtlar için değişmez)
 export const ORDER = [0, 1, 2, 3, 4, 5, 10, 6, 7, 11, 8, 9];
 export const BASE = [10, 52, 280, 1700, 9e3, 52e3, 31e4, 19e5, 13e6, 95e6, 135e3, 46e5];

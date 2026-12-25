@@ -1,12 +1,12 @@
 // 3B şehir: zemin, trafik, yayalar, deniz, gece-gündüz, kamera ve efektler.
 import * as T from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { Builder } from './build.js?v=24';
-import { makeBuilding, palm, home } from './buildings.js?v=24';
-import { makeShip, FLEET, makeCar, PAINT, Crowd } from './vehicles.js?v=24';
-import { mergeGeometries } from './vendor-utils.js?v=24';
-import { U, loadTextures, detailMaterial, Forest, Grass, makeSky, makeSea, Clouds, Billows, Gulls, islands } from './nature.js?v=24';
-import { jet, Planes, Weather, TEMA } from './hava.js?v=24';
+import { Builder } from './build.js?v=25';
+import { makeBuilding, palm, home } from './buildings.js?v=25';
+import { makeShip, FLEET, makeCar, PAINT, Crowd } from './vehicles.js?v=25';
+import { mergeGeometries } from './vendor-utils.js?v=25';
+import { U, loadTextures, detailMaterial, Forest, Grass, makeSky, makeSea, Clouds, Billows, Gulls, islands } from './nature.js?v=25';
+import { jet, Planes, Weather, TEMA } from './hava.js?v=25';
 
 // Gölge: 16 okuma yerine 4 okumalı yumuşak kenar (4096 haritada aynı görünür, ekran kartını çok rahatlatır)
 { const c = T.ShaderChunk, s = c.shadowmap_pars_fragment, a = s.indexOf('#elif defined( SHADOWMAP_TYPE_PCF_SOFT )', s.indexOf('float getShadow(')), z = s.indexOf('#elif defined( SHADOWMAP_TYPE_VSM )', a); if (a > 0 && z > a) c.shadowmap_pars_fragment = s.slice(0, a) + `#elif defined( SHADOWMAP_TYPE_PCF_SOFT )
@@ -23,7 +23,7 @@ const elastic = k => k >= 1 ? 1 : 1 - Math.pow(2, -9 * k) * Math.cos(k * 11);
 const RING = [
   [0, 0, 'kule', 5], [1, 0, 'kule', 0], [2, 0, 'kule', 60], [3, 0, 'kule', 15], [4, 0, 'park'],
   [0, 1, 'kule', 30], [0, 2, 'kule', 0], [0, 3, 'kule', 100], [0, 4, 'kule', 45], [0, 5, 'ev'],
-  [4, 1, 'ev'], [4, 2, 'park'], [4, 3, 'ev'], [4, 4, 'ev'], [1, 5, 'ev'], [2, 5, 'park'], [3, 5, 'ev'], [4, 5, 'lunapark'],
+  [4, 1, 'ev'], [4, 3, 'ev'], [4, 4, 'ev'], [1, 5, 'ev'], [2, 5, 'park'], [3, 5, 'ev'], [4, 5, 'lunapark'],
 ];
 
 export class World {
@@ -281,7 +281,7 @@ export class World {
     const sea = this.lots[i].sea; if (sea && kind === 'arsa') kind = 'bos';
     const o = this.lotObj[i]; if (o.kind === kind && o.tier === tier) return;
     o.kind = kind; o.tier = tier; for (const c of [...o.group.children]) { if (c !== this.statue) c.traverse(m => m.geometry && m.geometry.dispose()); o.group.remove(c); }
-    const made = makeBuilding(kind, tier); this.forest.lots.set(i, { l: made.plants, x: o.group.position.x, y: .1, z: o.group.position.z }); this.forestDirty = true; const g = this.#mesh(made); o.body = g; o.group.add(g); const bb = new T.Box3(); g.traverse(m => { if (m.geometry) { m.geometry.computeBoundingBox(); bb.union(m.geometry.boundingBox); } }); o.h = kind === 'arsa' ? 2.4 : kind === 'bos' ? 3.4 : kind === 'liman' ? 9.5 : kind === 'hava' ? 9 : Math.min(bb.max.y, 26);
+    const made = makeBuilding(kind, tier); this.forest.lots.set(i, { l: made.plants, x: o.group.position.x, y: .1, z: o.group.position.z }); this.forestDirty = true; const g = this.#mesh(made); o.body = g; o.group.add(g); const bb = new T.Box3(); g.traverse(m => { if (m.geometry) { m.geometry.computeBoundingBox(); bb.union(m.geometry.boundingBox); } }); o.h = kind === 'arsa' ? 2.4 : kind === 'bos' ? 3.4 : kind === 'cami' ? 10 : kind === 'liman' ? 9.5 : kind === 'hava' ? 9 : Math.min(bb.max.y, 26);
     if (kind === 'is' && this.statue) { this.statue.position.set(2.7, 1.1, 2.7); this.statue.rotation.y = Math.PI / 4; o.group.add(this.statue); }
     if (kind === 'galeri') [['suv', 2.6, .37, 2.7, .6, 0x7a1520], ['sedan', -2.9, .32, -.6, .4, 0x1f3a5f], ['hatch', -.6, .32, -.6, .4, 0xe9ebed], ['sedan', 1.4, .32, -1, .4, 0x16191d], ['suv', -1.8, .32, -2.6, .4, 0xe9ebed], ['hatch', .6, .32, -2.8, .4, 0xc23b1e]].slice(0, 2 + tier).forEach(([k, x, y, z, a, col]) => { const c = new T.Group(); this.carMesh[k].forEach((q, j) => { const m = new T.Mesh(q.geometry.clone(), j ? q.material : new T.MeshPhysicalMaterial({ color: col, roughness: .3, metalness: .25, clearcoat: 1, clearcoatRoughness: .05, envMapIntensity: 1.6 })); m.castShadow = true; c.add(m); }); c.position.set(x, y, z); c.rotation.y = a; o.group.add(c); });
     if (kind === 'liman') { const s = this.#mesh(makeShip('yuk')); s.children[0].material = this.shipMat; s.scale.setScalar(.56); s.position.set(11.1, -1.2, -.5); o.group.add(s); }
@@ -337,7 +337,7 @@ export class World {
 
   // ---------- döngü ----------
   #sky() {
-    const th = this.tema || {}; this.st = lerp(this.st || 0, this.storm ? 1 : 0, .035); const st = this.st; let n = this.mode === 'gece' || th.gece ? 1 : this.mode === 'gunduz' ? 0 : clamp(.5 - Math.cos((this.dayT - .02) * Math.PI * 2) * 1.6 - .95, 0, 1);
+    const th = this.tema || {}; this.st = lerp(this.st || 0, this.storm ? 1 : 0, .035); const st = this.st; let n = this.vakit != null ? this.vakit : this.mode === 'gece' || th.gece ? 1 : this.mode === 'gunduz' ? 0 : clamp(.5 - Math.cos((this.dayT - .02) * Math.PI * 2) * 1.6 - .95, 0, 1);
     this.night = lerp(this.night, n, .04); n = this.night; const dusk = Math.sin(n * Math.PI);
     U.uNight.value = n; const mix3 = (u, a, b, c) => u.value.set(a).lerp(COL.set(b), dusk * .8).lerp(COL.set(c), n * n);
     mix3(U.uHor, th.gece ? 0xa9d6f5 : th.hor || 0xa9d6f5, 0xf0a070, th.gece ? th.hor : 0x18233f); mix3(U.uZen, 0x0f5fc0, 0x54598f, th.zen || 0x050a1c); mix3(U.uGlow, 0xfff0d0, 0xffa050, th.sun || 0x8fa8d8); U.uCover.value = .52 + n * .05 - (th.kar ? .06 : 0) - st * .4;

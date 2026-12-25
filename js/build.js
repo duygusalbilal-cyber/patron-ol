@@ -1,6 +1,6 @@
 // Geometri atölyesi: parçaları tek bir renkli geometride birleştirir (bina başına 2 çizim çağrısı).
 import * as T from 'three';
-import { mergeGeometries } from './vendor-utils.js?v=24';
+import { mergeGeometries } from './vendor-utils.js?v=25';
 
 const geoCache = new Map();
 const memo = (k, f) => { if (!geoCache.has(k)) geoCache.set(k, f()); return geoCache.get(k); };
