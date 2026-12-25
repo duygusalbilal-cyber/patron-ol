@@ -1,9 +1,9 @@
 // Oyun akışı: motor (C++) ↔ şehir (three.js) ↔ arayüz
-import { loadEngine } from './engine.js?v=25';
-import { BIZ, LOTS, LOT_IS, LOT_UNI, LOT_CAMI, NB, ORDER, BASE, RES, MISSIONS, fmt, tl, dur, tierOf } from './data.js?v=25';
-import { RAKIP, yaris, olaySec, kodYap, kodOku } from './olay.js?v=25';
-import { EZAN, IL, simdi, vakitler, ilDegisti, oku, sustur } from './ezan.js?v=25';
-import { play, unlock, setSound } from './sound.js?v=25';
+import { loadEngine } from './engine.js?v=26';
+import { BIZ, LOTS, LOT_IS, LOT_UNI, LOT_CAMI, NB, ORDER, BASE, RES, MISSIONS, fmt, tl, dur, tierOf } from './data.js?v=26';
+import { RAKIP, yaris, olaySec, kodYap, kodOku } from './olay.js?v=26';
+import { EZAN, IL, simdi, vakitler, ilDegisti, oku, sustur } from './ezan.js?v=26';
+import { play, unlock, setSound } from './sound.js?v=26';
 
 const $ = id => document.getElementById(id), el = (h) => { const t = document.createElement('template'); t.innerHTML = h.trim(); return t.content.firstChild; };
 const today = (d = 0) => new Date(Date.now() - d * 864e5).toLocaleDateString('en-CA');
@@ -134,6 +134,7 @@ const V = {
     const s = x.star_gain(), seg = (a, k, o) => `<div class="mode">${o.map(([v, t]) => `<button data-a="${a}" data-m="${v}" class="${String(k) === String(v) ? 'on' : ''}">${t}</button>`).join('')}</div>`;
     return `<div class="hd"><h2>🌍 Şehrim</h2>${X}</div><div class="card"><div class="stats" style="margin-top:0"><div><small>Toplam seviye</small><b>${g.totalLv()}</b></div><div><small>Bu şehirde</small><b>${tl(g.S[2])}</b></div><div><small>Yıldız</small><b>⭐ ${fmt(g.S[6])}</b></div></div>
       <h3>Yeni şehre yatırım yap</h3><p>${s ? `Şehri devret, ${fmt(s)} yıldız kazan. İşletmeler, müdürler ve araştırmalar sıfırlanır; her yıldız geliri kalıcı olarak %5 artırır.` : `Bu şehirde ${tl(1e11)} kazanınca açılır. Her yıldız geliri kalıcı olarak %5 artırır.`}</p><button class="btn wide gold" data-a="prestige" ${s ? '' : 'disabled'}>${s ? `Devret: +${fmt(s)} ⭐` : 'Henüz hazır değil'}</button></div>
+      <div class="card"><h3>🕌 Cami ve ezan</h3><p>Beş vakit ezanı kendi makamında dinle, şehrinin vakitlerini gör.</p><button class="btn wide" data-a="cami">Camiye git</button></div>
       <div class="card"><h3>Şehir teması</h3><div class="tema">${[['yaz', '🌳', 'Yaz'], ['bahar', '🌸', 'Bahar'], ['sonbahar', '🍁', 'Sonbahar'], ['kis', '❄️', 'Kış'], ['neon', '🌃', 'Neon']].map(([k, e, t]) => `<button data-a="tema" data-m="${k}" class="${(g.meta.tema || 'yaz') === k ? 'on' : ''}"><i>${e}</i>${t}</button>`).join('')}</div></div>
       <div class="card"><h3>Kaydını yedekle</h3><p>Oyun yalnızca bu cihazda saklanır. Telefon değiştirmeden ya da tarayıcıyı temizlemeden önce yedek al.</p><div class="two"><button class="btn" data-a="yedek">Yedek al</button><button class="btn dark" data-a="yukle">Yedeği yükle</button></div></div>
       <div class="card"><div class="opt"><span>Gökyüzü</span>${seg('sky', g.meta.sky, [['auto', 'Otomatik'], ['gunduz', 'Gündüz'], ['gece', 'Gece']])}</div><div class="opt"><span>Görüntü</span>${seg('gfx', g.meta.gfx || 'auto', [['ultra', 'Ultra HD'], ['auto', 'Otomatik'], ['dusuk', 'Hafif']])}</div><div class="opt"><span>Ses</span>${seg('sound', g.meta.sound, [['true', 'Açık'], ['false', 'Kapalı']])}</div><div class="opt"><span>Kamera</span><button class="btn dark" data-a="over">Şehri göster</button></div><div class="opt"><span>Oyunu baştan başlat</span><button class="btn dark" data-a="wipe">Sıfırla</button></div></div>`;
@@ -153,7 +154,7 @@ const ACT = {
   sky: d => { g.meta.sky = d.m; if (world) world.mode = d.m; g.save(); draw(true); }, sound: d => { g.meta.sound = d.m === 'true'; setSound(g.meta.sound && ezI < 0); g.save(); draw(true); play('tap'); },
   gfx: d => { g.meta.gfx = d.m; world?.setQuality(d.m); g.save(); draw(true); },
   cine: () => { if (!world) return; const on = !world.cine; world.cinema(on); document.body.classList.toggle('cine', on); if (on) { open(null); toast('Çıkmak için ekrana dokun'); } },
-  ezan: d => ezanOku(+d.i), ezanAc: d => { g.meta.ezan = d.m === 'true'; g.save(); draw(true); }, rival: rkStart, tema: d => { g.meta.tema = d.m; world?.setTheme(d.m); play('tap'); g.save(); draw(true); },
+  cami: () => pick(LOT_CAMI), ezan: d => ezanOku(+d.i), ezanAc: d => { g.meta.ezan = d.m === 'true'; g.save(); draw(true); }, rival: rkStart, tema: d => { g.meta.tema = d.m; world?.setTheme(d.m); play('tap'); g.save(); draw(true); },
   yedek: () => {
     g.save(); const k = kodYap(g);
     modal(`<div class="e">💾</div><h2>Yedek hazır</h2><p>Kodu notlarına yapıştır ya da dosya olarak sakla.</p><textarea id="kod" readonly rows="4">${k}</textarea>`, [
@@ -218,7 +219,7 @@ addEventListener('pagehide', () => g?.save());
   try { g = await loadEngine(); x = g.x; } catch (e) { console.error(e); $('loadT').textContent = 'Oyun motoru yüklenemedi. Bağlantını kontrol edip sayfayı yenile.'; return; }
   setSound(g.meta.sound);
   try {
-    const { World } = await import('./world.js?v=25'); const w = new World($('view'), LOTS, k => { $('loadB').style.width = k * 100 + '%'; }); await w.load(); world = w; w.mode = g.meta.sky; w.setTheme(g.meta.tema); w.handlers.thunder = () => play('thunder');
+    const { World } = await import('./world.js?v=26'); const w = new World($('view'), LOTS, k => { $('loadB').style.width = k * 100 + '%'; }); await w.load(); world = w; w.mode = g.meta.sky; w.setTheme(g.meta.tema); w.handlers.thunder = () => play('thunder');
     w.handlers.lot = pick; w.handlers.balloon = gift; w.handlers.empty = () => open(null); w.handlers.cine = () => ACT.cine(); if (g.meta.gfx) w.setQuality(g.meta.gfx); syncCity(false); w.update(.016);
   } catch (e) { console.error(e); world = null; $('tags').hidden = true; toast('3B şehir bu cihazda açılamadı; oyunu listeden oynayabilirsin.'); }
   evWas = g.S[13] > 0; window.__game = { g, world, syncCity, open, pick, evShow, evOpen, ezanOku, ezanKapat, evApi, olaySec, ACT }; // tarayıcı sınamaları için
