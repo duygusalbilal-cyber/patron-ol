@@ -19,7 +19,7 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y emscripten
       - name: Compile economy
         run: em++ engine/economy.cpp -std=c++17 -O2 --no-entry -s STANDALONE_WASM=1 -s 'EXPORTED_FUNCTIONS=["_work_reward","_work_energy","_passive_income","_level_from_xp"]' -o economy.wasm
-      - run: mkdir public && cp index.html economy.wasm public/
+      - run: mkdir public && cp -r index.html economy.wasm assets public/
       - uses: actions/upload-pages-artifact@v3
         with:
           path: public
