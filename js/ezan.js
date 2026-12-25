@@ -33,5 +33,5 @@ const yt = () => api ??= new Promise((ok, no) => { const s = document.createElem
 export function sustur() { try { pl?.destroy(); } catch {} pl = null; }
 export async function oku(i, kutu, { bitti, hata }) {
   sustur(); const el = document.createElement('div'); kutu.replaceChildren(el); let Y; try { Y = await yt(); } catch { return hata(); } if (!el.isConnected) return;
-  pl = new Y.Player(el, { host: 'https://www.youtube-nocookie.com', videoId: EZAN[i].id, width: '100%', height: '100%', playerVars: { autoplay: 1, playsinline: 1, rel: 0, hl: 'tr', origin: location.origin }, events: { onReady: e => { e.target.setVolume(100); e.target.playVideo(); }, onStateChange: e => { if (e.data === 0) bitti(); }, onError: () => hata() } });
+  pl = new Y.Player(el, { host: 'https://www.youtube-nocookie.com', videoId: EZAN[i].id, width: '100%', height: '100%', playerVars: { autoplay: 1, playsinline: 1, rel: 0, hl: 'tr', origin: location.origin }, events: { onReady: e => { e.target.setVolume(100); e.target.playVideo(); }, onStateChange: e => { if (e.data === 0) bitti(); }, onError: e => { if (e.data !== 5) hata(e.data); } } });
 }

@@ -1,9 +1,9 @@
 // Oyun akışı: motor (C++) ↔ şehir (three.js) ↔ arayüz
-import { loadEngine } from './engine.js?v=26';
-import { BIZ, LOTS, LOT_IS, LOT_UNI, LOT_CAMI, NB, ORDER, BASE, RES, MISSIONS, fmt, tl, dur, tierOf } from './data.js?v=26';
-import { RAKIP, yaris, olaySec, kodYap, kodOku } from './olay.js?v=26';
-import { EZAN, IL, simdi, vakitler, ilDegisti, oku, sustur } from './ezan.js?v=26';
-import { play, unlock, setSound } from './sound.js?v=26';
+import { loadEngine } from './engine.js?v=27';
+import { BIZ, LOTS, LOT_IS, LOT_UNI, LOT_CAMI, NB, ORDER, BASE, RES, MISSIONS, fmt, tl, dur, tierOf } from './data.js?v=27';
+import { RAKIP, yaris, olaySec, kodYap, kodOku } from './olay.js?v=27';
+import { EZAN, IL, simdi, vakitler, ilDegisti, oku, sustur } from './ezan.js?v=27';
+import { play, unlock, setSound } from './sound.js?v=27';
 
 const $ = id => document.getElementById(id), el = (h) => { const t = document.createElement('template'); t.innerHTML = h.trim(); return t.content.firstChild; };
 const today = (d = 0) => new Date(Date.now() - d * 864e5).toLocaleDateString('en-CA');
@@ -88,7 +88,7 @@ const il = () => g.meta.il || 'İstanbul', saat = d => `${String(Math.floor(d / 
 function ezanOku(i) {
   const e = EZAN[i]; ezI = i; $('vakit').hidden = true; ezBan = -1; setSound(false); open(null); document.body.classList.add('ezanda'); if (world) { if (world.cine) ACT.cine(); world.vakit = e.gok; world.focus(LOT_CAMI, true); world.cam.tdist = 50; }
   $('ezanT').innerHTML = `<b>${e.ad} ezanı</b><small>${e.makam} makamı, İsmail Coşar</small>`; $('ezan').hidden = false;
-  oku(i, $('ezanP'), { bitti: ezanKapat, hata: () => { if (ezI === i) $('ezanP').innerHTML = `<p>Kayıt burada açılamadı. İnternetini kontrol et ya da <a href="https://www.youtube.com/watch?v=${e.id}" target="_blank" rel="noopener">YouTube'da dinle</a>.</p>`; } });
+  oku(i, $('ezanP'), { bitti: ezanKapat, hata: kod => { if (ezI === i) $('ezanP').innerHTML = `<p>Kayıt burada açılamadı. İnternetini kontrol et ya da <a href="https://www.youtube.com/watch?v=${e.id}" target="_blank" rel="noopener">YouTube'da dinle</a>.${kod ? `<br><small>Hata ${kod}</small>` : ''}</p>`; } });
 }
 function ezanKapat() { if (ezI < 0) return; ezI = -1; sustur(); $('ezanP').replaceChildren(); $('ezan').hidden = true; document.body.classList.remove('ezanda'); setSound(g.meta.sound); if (world) world.vakit = null; draw(true); }
 function ezanTick(dt) {
@@ -219,7 +219,7 @@ addEventListener('pagehide', () => g?.save());
   try { g = await loadEngine(); x = g.x; } catch (e) { console.error(e); $('loadT').textContent = 'Oyun motoru yüklenemedi. Bağlantını kontrol edip sayfayı yenile.'; return; }
   setSound(g.meta.sound);
   try {
-    const { World } = await import('./world.js?v=26'); const w = new World($('view'), LOTS, k => { $('loadB').style.width = k * 100 + '%'; }); await w.load(); world = w; w.mode = g.meta.sky; w.setTheme(g.meta.tema); w.handlers.thunder = () => play('thunder');
+    const { World } = await import('./world.js?v=27'); const w = new World($('view'), LOTS, k => { $('loadB').style.width = k * 100 + '%'; }); await w.load(); world = w; w.mode = g.meta.sky; w.setTheme(g.meta.tema); w.handlers.thunder = () => play('thunder');
     w.handlers.lot = pick; w.handlers.balloon = gift; w.handlers.empty = () => open(null); w.handlers.cine = () => ACT.cine(); if (g.meta.gfx) w.setQuality(g.meta.gfx); syncCity(false); w.update(.016);
   } catch (e) { console.error(e); world = null; $('tags').hidden = true; toast('3B şehir bu cihazda açılamadı; oyunu listeden oynayabilirsin.'); }
   evWas = g.S[13] > 0; window.__game = { g, world, syncCity, open, pick, evShow, evOpen, ezanOku, ezanKapat, evApi, olaySec, ACT }; // tarayıcı sınamaları için

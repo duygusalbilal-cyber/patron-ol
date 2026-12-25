@@ -1,12 +1,12 @@
 // 3B şehir: zemin, trafik, yayalar, deniz, gece-gündüz, kamera ve efektler.
 import * as T from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { Builder } from './build.js?v=26';
-import { makeBuilding, palm, home } from './buildings.js?v=26';
-import { makeShip, FLEET, makeCar, PAINT, Crowd } from './vehicles.js?v=26';
-import { mergeGeometries } from './vendor-utils.js?v=26';
-import { U, loadTextures, detailMaterial, Forest, Grass, makeSky, makeSea, Clouds, Billows, Gulls, islands } from './nature.js?v=26';
-import { jet, Planes, Weather, TEMA } from './hava.js?v=26';
+import { Builder } from './build.js?v=27';
+import { makeBuilding, palm, home } from './buildings.js?v=27';
+import { makeShip, FLEET, makeCar, PAINT, Crowd } from './vehicles.js?v=27';
+import { mergeGeometries } from './vendor-utils.js?v=27';
+import { U, loadTextures, detailMaterial, Forest, Grass, makeSky, makeSea, Clouds, Billows, Gulls, islands } from './nature.js?v=27';
+import { jet, Planes, Weather, TEMA } from './hava.js?v=27';
 
 // Gölge: 16 okuma yerine 4 okumalı yumuşak kenar (4096 haritada aynı görünür, ekran kartını çok rahatlatır)
 { const c = T.ShaderChunk, s = c.shadowmap_pars_fragment, a = s.indexOf('#elif defined( SHADOWMAP_TYPE_PCF_SOFT )', s.indexOf('float getShadow(')), z = s.indexOf('#elif defined( SHADOWMAP_TYPE_VSM )', a); if (a > 0 && z > a) c.shadowmap_pars_fragment = s.slice(0, a) + `#elif defined( SHADOWMAP_TYPE_PCF_SOFT )
