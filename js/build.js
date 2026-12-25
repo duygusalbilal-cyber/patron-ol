@@ -1,6 +1,6 @@
 // Geometri atölyesi: parçaları tek bir renkli geometride birleştirir (bina başına 2 çizim çağrısı).
 import * as T from 'three';
-import { mergeGeometries } from './vendor-utils.js?v=22';
+import { mergeGeometries } from './vendor-utils.js?v=23';
 
 const geoCache = new Map();
 const memo = (k, f) => { if (!geoCache.has(k)) geoCache.set(k, f()); return geoCache.get(k); };
@@ -143,6 +143,11 @@ export class Builder {
     bx(w, .07, dep, c, 0, y, dep / 2); if (o.glass) { const [a, b] = P(0, dep - .02); this.pane(f ? w : .015, .3, f ? .015 : w, a, y + .08, b, 0x9cc4cf, 0); } else for (let i = 0; i <= n; i++) bx(.01, .3, .01, rc, -w / 2 + w / n * i, y + .07, dep - .02);
     for (const s of [-1, 1]) for (let i = 1; i < 4; i++) bx(.01, .3, .01, rc, s * w / 2, y + .07, i * .1); bx(w + .02, .02, .02, rc, 0, y + .37, dep - .02); for (const s of [-1, 1]) bx(.02, .02, dep, rc, s * w / 2, y + .37, dep / 2);
     if (this.rnd() < .5) { const [a, b] = P(w * .28, dep * .55); this.cyl(.05, .04, .08, 0xa4583a, a, y + .07, b, 8); this.plant(6, a, y + .12, b, .32); } return this;
+  }
+  /** Büyük sahneyi karelere böler: ekran dışında kalan kare hiç çizilmez. Zemin plakaları ayrı döner. */
+  finishChunks(cell = 26) {
+    const cells = new Map(), bb = new T.Box3(), sz = new T.Vector3(), c = new T.Vector3(); for (const key of ['solid', 'glass']) for (const g of this[key]) { bb.setFromBufferAttribute(g.attributes.position); bb.getSize(sz); bb.getCenter(c); const k = Math.max(sz.x, sz.z) > 40 ? 'zemin' : `${Math.round(c.x / cell)},${Math.round(c.z / cell)}`; if (!cells.has(k)) cells.set(k, { solid: [], glass: [] }); cells.get(k)[key].push(g); }
+    const out = []; for (const [k, v] of cells) { this.solid = v.solid; this.glass = v.glass; out.push(Object.assign(this.finish(), { ground: k === 'zemin' })); } return { chunks: out, plants: this.plants };
   }
   finish(plain) {
     const shade = g => { if (plain) { g.computeBoundingSphere(); return g; } // zemine yakın kısımları hafif koyult: ucuz ortam gölgesi

@@ -1,12 +1,17 @@
 // 3B şehir: zemin, trafik, yayalar, deniz, gece-gündüz, kamera ve efektler.
 import * as T from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { Builder } from './build.js?v=22';
-import { makeBuilding, palm, home } from './buildings.js?v=22';
-import { makeShip, FLEET, makeCar, PAINT, Crowd } from './vehicles.js?v=22';
-import { mergeGeometries } from './vendor-utils.js?v=22';
-import { U, loadTextures, detailMaterial, Forest, Grass, makeSky, makeSea, Clouds, Billows, Gulls, islands } from './nature.js?v=22';
+import { Builder } from './build.js?v=23';
+import { makeBuilding, palm, home } from './buildings.js?v=23';
+import { makeShip, FLEET, makeCar, PAINT, Crowd } from './vehicles.js?v=23';
+import { mergeGeometries } from './vendor-utils.js?v=23';
+import { U, loadTextures, detailMaterial, Forest, Grass, makeSky, makeSea, Clouds, Billows, Gulls, islands } from './nature.js?v=23';
 
+// Gölge: 16 okuma yerine 4 okumalı yumuşak kenar (4096 haritada aynı görünür, ekran kartını çok rahatlatır)
+{ const c = T.ShaderChunk, s = c.shadowmap_pars_fragment, a = s.indexOf('#elif defined( SHADOWMAP_TYPE_PCF_SOFT )', s.indexOf('float getShadow(')), z = s.indexOf('#elif defined( SHADOWMAP_TYPE_VSM )', a); if (a > 0 && z > a) c.shadowmap_pars_fragment = s.slice(0, a) + `#elif defined( SHADOWMAP_TYPE_PCF_SOFT )
+  vec2 tx = vec2(1.) / shadowMapSize, sp = shadowCoord.xy * shadowMapSize - .5, sf = fract(sp), sb = (floor(sp) + .5) * tx;
+  shadow = mix( mix( texture2DCompare( shadowMap, sb, shadowCoord.z ), texture2DCompare( shadowMap, sb + vec2(tx.x, 0.), shadowCoord.z ), sf.x ), mix( texture2DCompare( shadowMap, sb + vec2(0., tx.y), shadowCoord.z ), texture2DCompare( shadowMap, sb + tx, shadowCoord.z ), sf.x ), sf.y );
+` + s.slice(z); }
 const PITCH = 12.6, COLS = 5, ROWS = 6, HALF_ROAD = 1.3;
 const bx = c => (c - 2) * PITCH, bz = r => (r - 2.5) * PITCH;
 const V = new T.Vector3(), V2 = new T.Vector3(), M = new T.Matrix4(), Q = new T.Quaternion(), UP = new T.Vector3(0, 1, 0), S1 = new T.Vector3(), COL = new T.Color();
@@ -26,7 +31,8 @@ export class World {
     this.time = 0; this.dayT = .1; this.mode = 'auto'; this.night = 0; this.uNight = U.uNight; this.quality = 'auto';
     this.lotObj = lots.map(() => ({ group: new T.Group(), h: 3, anim: 1, kind: '', tier: -1 }));
     this.handlers = { lot() {}, balloon() {}, empty() {}, cine() {} };
-    const r = this.renderer = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+    // sık noktalı telefon ekranında MSAA görünmez ama yükün yarısından fazlasıdır; onun yerine çözünürlük yüksek tutulur
+    const r = this.renderer = new T.WebGLRenderer({ canvas, antialias: (devicePixelRatio || 1) < 2.5, powerPreference: 'high-performance' });
     r.outputColorSpace = T.SRGBColorSpace; r.toneMapping = T.ACESFilmicToneMapping; r.toneMappingExposure = 1.02;
     r.shadowMap.enabled = true; r.shadowMap.type = T.PCFSoftShadowMap; r.shadowMap.autoUpdate = false;
     this.setQuality('auto');
@@ -182,7 +188,7 @@ export class World {
       }
       b.at(0, 0, 0);
     }
-    const city = b.finish(); this.forest.fixed.push(...city.plants); this.scene.add(this.#mesh(city));
+    const city = b.finishChunks(); this.forest.fixed.push(...city.plants); for (const c of city.chunks) { const g = this.#mesh(c); if (c.ground) for (const m of g.children) m.renderOrder = 2; this.scene.add(g); }
     // çim alanları: yeşil kuşak, parklar, bahçeler
     const ar = [], bw = 5.1; ar.push([0, D / 2 + 3.9, W + 10, bw, null, 7], [0, -D / 2 - 3.9, W + 10, bw, null, 4], [W / 2 + 3.9, 0, bw, D + 2.6, null, 7], [-W / 2 - 3.9, 0, bw, D + 2.6, null, 4]);
     for (const [c, r2, kind] of RING) if (kind !== 'lunapark') ar.push([bx(c), bz(r2), 9, 9, kind === 'park' ? (u, v) => Math.abs(u) < .65 || Math.abs(v) < .65 || u * u + v * v < 3.8 : kind === 'kule' ? (u, v) => Math.abs(u) < 3.6 && Math.abs(v) < 3.6 : (u, v) => Math.abs(Math.abs(u) - 2.3) < 1.7 && Math.abs(Math.abs(v) - 2.2) < 1.7, kind === 'park' ? 13 : 9]);
@@ -276,7 +282,7 @@ export class World {
   setDevelopment(n, animate) { let grew = 0; for (const t of this.towers) if (!t.g.visible && n >= t.at) { t.g.visible = true; t.anim = animate ? 0 : 1; grew++; this.shadowDirty = true; } return grew; }
 
   // ---------- kamera ----------
-  setQuality(q) { this.quality = q; const m = devicePixelRatio || 1; this.dpr = q === 'ultra' ? Math.min(m, 3) : q === 'dusuk' ? Math.min(m, 1.35) : Math.min(m, 2); this.lod = q === 'dusuk' ? .4 : 1; this.fn = 0; if (this.w) this.resize(); }
+  setQuality(q) { this.quality = q; const m = devicePixelRatio || 1; this.dpr = q === 'ultra' ? Math.min(m, 3) : q === 'dusuk' ? Math.min(m, 1.5) : Math.min(m, 2.5); this.lod = q === 'dusuk' ? .4 : 1; this.ad = null; if (this.w) this.resize(); }
   resize() { const w = this.canvas.clientWidth || innerWidth, h = this.canvas.clientHeight || innerHeight; this.w = w; this.h = h; this.renderer.setPixelRatio(this.dpr); this.renderer.setSize(w, h, false); this.camera.aspect = w / h; this.camera.fov = w < h ? 30 : 24; this.camera.updateProjectionMatrix(); }
   focus(i, sheet = true) { this.cam.ttilt = 0; const o = this.lotObj[i], p = o.group.position, d = clamp(38 + o.h * 1.5, 40, 72); this.cam.tdist = d; const off = sheet && this.w < this.h ? d * .15 : 0, a = this.cam.taz; this.cam.tx = p.x + Math.sin(a) * (off - o.h * .2); this.cam.tz = p.z + Math.cos(a) * (off - o.h * .2); this.cam.vx = this.cam.vz = 0; }
   cinema(on) { this.cine = on; this.ct = 0; if (!on) { this.cam.ttilt = 0; this.cam.tdist = 92; } }
@@ -331,7 +337,18 @@ export class World {
     this.poolMat.opacity = n * .85; this.beamMat.opacity = n * .55; this.pools.visible = this.beam.visible = n > .02;
     for (const m of this.signCache.values()) m.emissiveIntensity = lerp(.12, .95, n);
   }
+  /** Akıcılık denetimi: önce çözünürlüğü, sonra çim ve kalabalığı ayarlar. Ultra'da taban yüksektir. */
+  #adapt(dt) {
+    if (this.quality === 'dusuk' || dt <= 0 || dt > .2) return; const a = this.ad ??= { t: 0, n: 0, wait: 2.5, ok: 0, cap: 9, base: 0, fails: 0 };
+    if (a.wait > 0) { a.wait -= dt; a.t = a.n = 0; return; } a.t += dt; a.n++; if (a.t < 1) return; const ms = a.t / a.n * 1000; a.t = a.n = 0;
+    const ultra = this.quality === 'ultra', lo = ultra ? 2 : 1.4, lodLo = ultra ? .7 : .3, max = Math.min(devicePixelRatio || 1, ultra ? 3 : 2.5);
+    if (a.base) { if (ms > a.base * .94) { if (++a.fails >= 2) { a.lock = true; this.dpr = a.d0; this.lod = a.l0; this.resize(); a.base = 0; return; } } else a.fails = 0; a.base = 0; } // telefon zaten 30 kareye kilitliyse (düşük güç modu) kaliteyi boşa düşürme
+    if (a.lock) return;
+    if (ms > 21) { if (this.dpr <= lo && this.lod <= lodLo) return; if (!a.fails) { a.d0 = this.dpr; a.l0 = this.lod; } a.base = ms; a.cap = this.dpr - .05; a.ok = 0; const k = ms > 30 ? .5 : .25; if (this.dpr > lo) { this.dpr = Math.max(lo, this.dpr - k); this.resize(); } else this.lod = Math.max(lodLo, this.lod - .3); a.wait = .4; }
+    else if (ms < 17.6 && ++a.ok > 12 && this.dpr + .2 < Math.min(max, a.cap)) { this.dpr += .2; this.resize(); a.ok = 0; a.wait = .4; }
+  }
   update(dt) {
+    const real = dt;
     dt = Math.min(dt, .1); this.time += dt; this.dayT = (this.dayT + dt / 300) % 1; U.uTime.value = this.time;
     this.#camera(dt); this.#sky(); if (this.cars.length) this.#moveCars(dt); this.#movePeople(dt); this.#particles(dt);
     if (this.wheel) this.wheel.children.forEach(m => m.rotation.z += dt * .16);
@@ -343,12 +360,11 @@ export class World {
     this.lots.forEach((l, i) => { const o = this.lotObj[i]; if (o.kind === 'fabrika' && Math.random() < dt * 5) { const p = o.group.position, k = Math.floor(Math.random() * (1 + (o.tier >= 1) + (o.tier >= 3))); this.#emit(this.puffs, { x: p.x - 3.4 + k * 1.2, y: 6.6, z: p.z - 4.2, vx: .35, vy: 1.35, vz: 0, size: 1.1, a: .6, life: 4.2 }); } });
     if (this.balloon.visible) { this.bt += dt; const k = this.bt / 34; if (k > 1) this.stopBalloon(); else { const c = this.cam, u = lerp(-1, 1, k) * c.dist * .24, f = Math.sin(this.time * .3) * 3 - 4; this.balloon.position.set(c.x + Math.cos(c.az) * u + Math.sin(c.az) * f, clamp(c.dist * .14, 8, 15) + Math.sin(this.time * .7), c.z - Math.sin(c.az) * u + Math.cos(c.az) * f); } }
     if (this.forestDirty) { this.forest.rebuild(); this.forestDirty = false; this.shadowDirty = true; }
-    this.shT = (this.shT || 0) + dt; if (this.shadowDirty && this.shT > .16) { this.shT = 0; this.renderer.shadowMap.needsUpdate = true; this.shadowDirty = false; }
+    this.shT = (this.shT || 0) + dt; if (this.shadowDirty && this.shT > .16) { this.shT = 0; this.renderer.shadowMap.needsUpdate = true; this.shadowDirty = false; this.forest.cull(null); }
+    else { this.fr ??= new T.Frustum(); this.fr.setFromProjectionMatrix(M.multiplyMatrices(this.camera.projectionMatrix, this.camera.matrixWorldInverse)); this.forest.cull(this.fr.planes); }
     this.renderer.render(this.scene, this.camera);
-    // yavaş cihazda çözünürlüğü düşür
-    this.ft = lerp(this.ft ?? dt, dt, .03); this.fn = (this.fn || 0) + 1; // önce çözünürlük, sonra çim ve kalabalık azalır; ayrıntı akıcılığa feda edilir
-    if (this.quality === 'auto' && this.fn > 60 && this.ft > 1 / 45 && (this.dpr > 1.2 || this.lod > .3)) { if (this.lod > .6 || this.dpr <= 1.2) this.lod = Math.max(.3, this.lod - .3); if (this.dpr > 1.2) this.dpr = Math.max(1.2, this.dpr - .3); this.fn = 0; this.ft = 1 / 60; this.resize(); }
-    this.crowd.m.count = this.pBlob.count = Math.round(130 * Math.max(.35, this.lod));
+    this.#adapt(real);
+    this.crowd.m.count = this.pBlob.count = Math.round(130 * Math.max(.35, this.lod) * (this.cam.dist > 105 ? .7 : 1));
   }
 }
 let _p, _c, _s, _r;

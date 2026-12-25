@@ -1,6 +1,6 @@
 // Doğa: dokular, yapraklı ağaçlar, rüzgârda sallanan çim, deniz, gökyüzü, bulutlar, martılar.
 import * as T from 'three';
-import { mergeGeometries } from './vendor-utils.js?v=22';
+import { mergeGeometries } from './vendor-utils.js?v=23';
 
 export const U = { // bütün malzemelerin paylaştığı değerler
   uDet: { value: null }, uTime: { value: 0 }, uNight: { value: 0 }, uSun: { value: new T.Vector3(-.42, .76, .49).normalize() },
@@ -12,7 +12,7 @@ const M = new T.Matrix4(), Q = new T.Quaternion(), P = new T.Vector3(), S = new 
 export async function loadTextures(onStep) {
   const x = (await WebAssembly.instantiate(await (await fetch('./textures.wasm')).arrayBuffer(), {})).instance.exports, n = x.size(), L = 9, all = new Uint8Array(n * n * 4 * L);
   for (let i = 0; i < L; i++) { x.generate(i); all.set(new Uint8Array(x.memory.buffer, x.buffer(), n * n * 4), i * n * n * 4); onStep?.(i / L); await new Promise(r => setTimeout(r)); }
-  const t = new T.DataArrayTexture(all, n, n, L); t.wrapS = t.wrapT = T.RepeatWrapping; t.minFilter = T.LinearMipmapLinearFilter; t.magFilter = T.LinearFilter; t.generateMipmaps = true; t.anisotropy = 8; t.needsUpdate = true; U.uDet.value = t;
+  const t = new T.DataArrayTexture(all, n, n, L); t.wrapS = t.wrapT = T.RepeatWrapping; t.minFilter = T.LinearMipmapLinearFilter; t.magFilter = T.LinearFilter; t.generateMipmaps = true; t.anisotropy = 2; t.needsUpdate = true; U.uDet.value = t;
 }
 
 // Bulut gölgesi: şehir, ağaç, çim ve denizde aynı desen kayar
@@ -94,7 +94,7 @@ function palmTrunk() { const o = []; for (let i = 0; i < 9; i++) { const g = new
 function shrub() { let s = 5; const r = () => (s = s * 16807 % 2147483647) / 2147483647, o = []; for (let i = 0; i < 26; i++) { const d = new T.Vector3(r() - .5, r() * .7, r() - .5).normalize(), p = d.clone().multiplyScalar(.24 + r() * .08); p.y = p.y * .85 + .08; o.push(quad(p, d.clone().add(new T.Vector3(0, .4, 0)).normalize(), .32 + r() * .1, r() * 6.3, d, .55 + p.y * 1.3, .15)); } return mergeGeometries(o); }
 
 function foliageMaterial(map, coverage = true) {
-  const m = new T.MeshStandardMaterial({ map, alphaTest: .42, side: T.DoubleSide, vertexColors: true, roughness: .72, envMapIntensity: .55 }); m.alphaToCoverage = coverage;
+  const m = new T.MeshStandardMaterial({ map, alphaTest: .42, side: T.DoubleSide, vertexColors: true, roughness: .72, envMapIntensity: .55 }); m.alphaToCoverage = coverage && (devicePixelRatio || 1) < 2.5;
   m.onBeforeCompile = sh => {
     bind(sh);
     sh.vertexShader = 'attribute float aWind; uniform float uTime; varying vec3 vWP;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
@@ -131,8 +131,16 @@ export class Forest {
       const n = k.list.length; if (n > k.cap) { for (const m of [k.L, k.T]) if (m) { this.scene.remove(m); m.dispose(); } k.cap = n + 60; k.L = new T.InstancedMesh(k.lg, k.lm, k.cap); k.L.castShadow = true; k.L.receiveShadow = ki !== 6; k.L.frustumCulled = false; this.scene.add(k.L); if (k.tg) { k.T = new T.InstancedMesh(k.tg, k.tm, k.cap); k.T.castShadow = k.T.receiveShadow = true; k.T.frustumCulled = false; this.scene.add(k.T); } }
       if (!k.L) return; k.L.count = n; if (k.T) k.T.count = n;
       k.list.forEach(([x, y, z, s], i) => { const h = Math.abs(Math.sin(x * 12.9898 + z * 78.233) * 43758.5) % 1, h2 = h * 7.13 % 1; M.compose(P.set(x, y, z), Q.setFromAxisAngle(UP, h * 6.283), S.set(s * (.9 + h2 * .25), s * (.88 + h * .3), s * (.9 + h2 * .25))); k.L.setMatrixAt(i, M); k.T?.setMatrixAt(i, M); C.set(this.tint[ki][0]).lerp(new T.Color(this.tint[ki][1]), h2); k.L.setColorAt(i, C); });
-      k.L.instanceMatrix.needsUpdate = true; k.L.instanceColor.needsUpdate = true; if (k.T) k.T.instanceMatrix.needsUpdate = true;
-    });
+      k.n = n; k.all = k.L.instanceMatrix.array.slice(0, n * 16); k.col = k.L.instanceColor.array.slice(0, n * 3); k.L.renderOrder = 1;
+    }); this.full = false; this.cull(null);
+  }
+  /** Kameranın görmediği ağaçları atlar; gölge haritası çizilirken (frustum yokken) hepsi durur */
+  cull(fr) {
+    if (!fr && this.full) return; this.full = !fr;
+    for (const k of this.kinds) { if (!k.L) continue; const a = k.all, M1 = k.L.instanceMatrix.array, C1 = k.L.instanceColor.array, M2 = k.T?.instanceMatrix.array; let w = 0;
+      for (let i = 0; i < k.n; i++) { const o = i * 16; if (fr) { let ok = true; for (const p of fr) if (p.normal.x * a[o + 12] + p.normal.y * (a[o + 13] + 1.6) + p.normal.z * a[o + 14] + p.constant < -3.4) { ok = false; break; } if (!ok) continue; }
+        for (let j = 0; j < 16; j++) { M1[w * 16 + j] = a[o + j]; if (M2) M2[w * 16 + j] = a[o + j]; } for (let j = 0; j < 3; j++) C1[w * 3 + j] = k.col[i * 3 + j]; w++; }
+      k.L.count = w; k.L.instanceMatrix.needsUpdate = k.L.instanceColor.needsUpdate = true; if (k.T) { k.T.count = w; k.T.instanceMatrix.needsUpdate = true; } }
   }
 }
 
@@ -146,7 +154,7 @@ export class Grass {
         vec3 ip = instanceMatrix[3].xyz; float w = sin(uTime*1.4 + ip.x*.35 + ip.z*.25)*.05 + sin(uTime*3.7 + ip.x*2.)*.015; transformed.x += w*aH; transformed.z += w*.6*aH; vH = aH; vWP = ip;`);
       sh.fragmentShader = `varying float vH; varying vec3 vWP; ${CLOUD_FN}\n` + sh.fragmentShader.replace('#include <normal_fragment_begin>', T.ShaderChunk.normal_fragment_begin.replace('gl_FrontFacing ? 1.0 : - 1.0', '1.0')).replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= .5 + vH*.85;').replace('#include <opaque_fragment>', 'outgoingLight *= cloudShade(vWP.xz);\n#include <opaque_fragment>'); };
     let s = 77; const r = () => (s = s * 16807 % 2147483647) / 2147483647, pts = []; for (const [x, z, w, d, ex, q] of areas) { const n = Math.round(w * d * q); for (let i = 0; i < n; i++) { const px = (r() - .5) * w, pz = (r() - .5) * d; if (!ex || !ex(px, pz)) pts.push([x + px, z + pz]); } } for (let i = pts.length - 1; i > 0; i--) { const j = r() * (i + 1) | 0;[pts[i], pts[j]] = [pts[j], pts[i]]; }
-    this.total = pts.length; const im = this.mesh = new T.InstancedMesh(g, m, pts.length); im.frustumCulled = false; im.receiveShadow = true; const c1 = new T.Color(0x55842b), c2 = new T.Color(0x8fa93f), fl = [0xffffff, 0xf7d84a, 0xe86a8a, 0xb58be8];
+    this.total = pts.length; const im = this.mesh = new T.InstancedMesh(g, m, pts.length); im.frustumCulled = false; im.receiveShadow = true; im.renderOrder = 3; const c1 = new T.Color(0x55842b), c2 = new T.Color(0x8fa93f), fl = [0xffffff, 0xf7d84a, 0xe86a8a, 0xb58be8];
     pts.forEach(([x, z], i) => { const h = r(), f = i % 23 === 0; im.setMatrixAt(i, M.compose(P.set(x, .02, z), Q.setFromAxisAngle(UP, h * 6.3), S.set(f ? .9 : 1.1 + h * .5, .8 + r() * .8, f ? .9 : 1.1 + h * .5))); im.setColorAt(i, f ? C.set(fl[i / 23 % 4 | 0]) : C.copy(c1).lerp(c2, r() * .8)); }); scene.add(im);
   }
   detail(dist, q) { this.mesh.count = Math.round(this.total * q * Math.min(1, Math.max(.35, 1.75 - dist / 95))); }
@@ -156,8 +164,8 @@ export class Grass {
 const SKY_FN = `uniform vec3 uHor, uZen, uGlow, uSun; uniform float uCover;
   vec3 skyCol(vec3 d){ float h = max(d.y, 0.); vec3 c = mix(uHor, uZen, pow(h, .4)); float s = max(dot(d, uSun), 0.); return c + uGlow * (pow(s, 6.)*.16 + pow(s, 48.)*.22) * (1.-uNight*.8); }`;
 export function makeSky() {
-  const m = new T.ShaderMaterial({ side: T.BackSide, depthWrite: false, depthTest: false, fog: false, uniforms: U,
-    vertexShader: 'varying vec3 vD; void main(){ vD = position; vec4 p = projectionMatrix * mat4(mat3(viewMatrix)) * vec4(position, 1.); gl_Position = p.xyww; }',
+  const m = new T.ShaderMaterial({ side: T.BackSide, depthWrite: false, fog: false, uniforms: U,
+    vertexShader: 'varying vec3 vD; void main(){ vD = position; vec4 p = projectionMatrix * mat4(mat3(viewMatrix)) * vec4(position, 1.); gl_Position = vec4(p.xy, p.w * .999999, p.w); }',
     fragmentShader: `${CLOUD_FN} ${SKY_FN} varying vec3 vD;
       float hs(vec3 p){ return fract(sin(dot(p, vec3(12.99,78.23,37.72)))*43758.5); }
       float den(vec2 q){ return texture(uDet, vec3(q, 8.)).b*.62 + texture(uDet, vec3(q*2.7+.2, 8.)).b*.26 + texture(uDet, vec3(q*7.1, 8.)).b*.12; }
@@ -171,7 +179,7 @@ export function makeSky() {
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }` });
-  const k = new T.Mesh(new T.SphereGeometry(1, 48, 32), m); k.frustumCulled = false; k.renderOrder = -10; return k;
+  const k = new T.Mesh(new T.SphereGeometry(1, 48, 32), m); k.frustumCulled = false; k.renderOrder = 9; return k; // en son: yalnızca boş kalan yerler boyanır
 }
 
 // ---------------- deniz ----------------
@@ -212,7 +220,7 @@ export function makeSea(half) {
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }` });
-  const s = new T.Mesh(new T.CircleGeometry(3200, 64).rotateX(-Math.PI / 2), m); s.frustumCulled = false; return s;
+  const s = new T.Mesh(new T.CircleGeometry(3200, 64).rotateX(-Math.PI / 2), m); s.frustumCulled = false; s.renderOrder = 8; return s;
 }
 
 // ---------------- hacimli görünen bulutlar + duman ----------------

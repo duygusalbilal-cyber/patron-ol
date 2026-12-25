@@ -1,7 +1,7 @@
 // Gerçek ölçülü taşıtlar ve insanlar (1 birim ≈ 3 metre): eğri gövdeli gemiler, arabalar, otobüs, yürüyen yayalar.
 import * as T from 'three';
-import { mergeGeometries } from './vendor-utils.js?v=22';
-import { Builder } from './build.js?v=22';
+import { mergeGeometries } from './vendor-utils.js?v=23';
+import { Builder } from './build.js?v=23';
 
 const I = new T.Matrix4(), lerp = (a, b, k) => a + (b - a) * k, sm = (a, b, x) => { x = Math.min(1, Math.max(0, (x - a) / (b - a))); return x * x * (3 - 2 * x); };
 const R = T.MathUtils.degToRad;

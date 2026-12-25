@@ -1,6 +1,6 @@
 // 12 özel bina. Her biri kademeyle (0-4) büyür: 10, 25, 50 ve 100. seviyede yeni kat, süs ve ışık kazanır.
 // Kamera +x/+z yönünden baktığı için tabelalar ve vitrinler o iki yüzdedir.
-import { Builder } from './build.js?v=22';
+import { Builder } from './build.js?v=23';
 
 const GRASS = 0x86c25a, PAVE = 0xe3d9c6, PAVE2 = 0xcdbfa8, GOLD = 0xf2bb3f;
 const sign = (text, w, h, x, y, z, o = {}) => ({ text, w, h, x, y, z, axis: 'z', bg: '#1d3557', fg: '#fff', ...o });
