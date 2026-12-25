@@ -1,9 +1,9 @@
 // Oyun akışı: motor (C++) ↔ şehir (three.js) ↔ arayüz
-import { loadEngine } from './engine.js?v=27';
-import { BIZ, LOTS, LOT_IS, LOT_UNI, LOT_CAMI, NB, ORDER, BASE, RES, MISSIONS, fmt, tl, dur, tierOf } from './data.js?v=27';
-import { RAKIP, yaris, olaySec, kodYap, kodOku } from './olay.js?v=27';
-import { EZAN, IL, simdi, vakitler, ilDegisti, oku, sustur } from './ezan.js?v=27';
-import { play, unlock, setSound } from './sound.js?v=27';
+import { loadEngine } from './engine.js?v=28';
+import { BIZ, LOTS, LOT_IS, LOT_UNI, LOT_CAMI, NB, ORDER, BASE, RES, MISSIONS, fmt, tl, dur, tierOf } from './data.js?v=28';
+import { RAKIP, yaris, olaySec, kodYap, kodOku } from './olay.js?v=28';
+import { EZAN, IL, simdi, vakitler, ilDegisti, oku, sustur } from './ezan.js?v=28';
+import { play, unlock, setSound } from './sound.js?v=28';
 
 const $ = id => document.getElementById(id), el = (h) => { const t = document.createElement('template'); t.innerHTML = h.trim(); return t.content.firstChild; };
 const today = (d = 0) => new Date(Date.now() - d * 864e5).toLocaleDateString('en-CA');
@@ -219,7 +219,7 @@ addEventListener('pagehide', () => g?.save());
   try { g = await loadEngine(); x = g.x; } catch (e) { console.error(e); $('loadT').textContent = 'Oyun motoru yüklenemedi. Bağlantını kontrol edip sayfayı yenile.'; return; }
   setSound(g.meta.sound);
   try {
-    const { World } = await import('./world.js?v=27'); const w = new World($('view'), LOTS, k => { $('loadB').style.width = k * 100 + '%'; }); await w.load(); world = w; w.mode = g.meta.sky; w.setTheme(g.meta.tema); w.handlers.thunder = () => play('thunder');
+    const { World } = await import('./world.js?v=28'); const w = new World($('view'), LOTS, k => { $('loadB').style.width = k * 100 + '%'; }); await w.load(); world = w; w.mode = g.meta.sky; w.setTheme(g.meta.tema); w.handlers.thunder = () => play('thunder');
     w.handlers.lot = pick; w.handlers.balloon = gift; w.handlers.empty = () => open(null); w.handlers.cine = () => ACT.cine(); if (g.meta.gfx) w.setQuality(g.meta.gfx); syncCity(false); w.update(.016);
   } catch (e) { console.error(e); world = null; $('tags').hidden = true; toast('3B şehir bu cihazda açılamadı; oyunu listeden oynayabilirsin.'); }
   evWas = g.S[13] > 0; window.__game = { g, world, syncCity, open, pick, evShow, evOpen, ezanOku, ezanKapat, evApi, olaySec, ACT }; // tarayıcı sınamaları için
