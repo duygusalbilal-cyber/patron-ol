@@ -1,6 +1,6 @@
 // Doğa: dokular, yapraklı ağaçlar, rüzgârda sallanan çim, deniz, gökyüzü, bulutlar, martılar.
 import * as T from 'three';
-import { mergeGeometries } from './vendor-utils.js?v=29';
+import { mergeGeometries } from './vendor-utils.js?v=30';
 
 export const U = { // bütün malzemelerin paylaştığı değerler
   uDet: { value: null }, uTime: { value: 0 }, uNight: { value: 0 }, uSun: { value: new T.Vector3(-.42, .76, .49).normalize() },
@@ -136,7 +136,7 @@ function palmTrunk() { const o = []; for (let i = 0; i < 9; i++) { const g = new
 function shrub() { let s = 5; const r = () => (s = s * 16807 % 2147483647) / 2147483647, o = []; for (let i = 0; i < 26; i++) { const d = new T.Vector3(r() - .5, r() * .7, r() - .5).normalize(), p = d.clone().multiplyScalar(.24 + r() * .08); p.y = p.y * .85 + .08; o.push(quad(p, d.clone().add(new T.Vector3(0, .4, 0)).normalize(), .32 + r() * .1, r() * 6.3, d, .55 + p.y * 1.3, .15)); } return mergeGeometries(o); }
 
 function foliageMaterial(map, coverage = true) {
-  const m = new T.MeshStandardMaterial({ map, alphaTest: .42, side: T.DoubleSide, vertexColors: true, roughness: .72, envMapIntensity: .55 }); m.alphaToCoverage = coverage && (devicePixelRatio || 1) < 2.5; m.userData.uh = true;
+  const m = new T.MeshStandardMaterial({ map, alphaTest: .42, side: T.DoubleSide, vertexColors: true, roughness: .72, envMapIntensity: .55 }); m.alphaToCoverage = coverage && (devicePixelRatio || 1) < 2.5; m.userData.uh = m.userData.sade = true;
   m.onBeforeCompile = sh => {
     bind(sh);
     sh.vertexShader = 'attribute float aWind; uniform float uTime; varying vec3 vWP;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
@@ -194,7 +194,7 @@ export class Grass {
   constructor(scene, areas) {
     const pos = [], hgt = [], idx = []; for (let b = 0; b < 7; b++) { const a = b * 2.4, r = .05 + (b % 3) * .05, cx = Math.cos(a) * r, cz = Math.sin(a) * r, dx = -Math.sin(a + b) * .02, dz = Math.cos(a + b) * .02, h = .17 + (b * 37 % 10) * .014, lx = Math.cos(a) * .07, lz = Math.sin(a) * .07, k = pos.length / 3; pos.push(cx - dx, 0, cz - dz, cx + dx, 0, cz + dz, cx + lx, h, cz + lz); hgt.push(0, 0, 1); idx.push(k, k + 1, k + 2); }
     const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(pos.map((_, i) => i % 3 === 1 ? 1 : 0), 3)); g.setAttribute('aH', new T.Float32BufferAttribute(hgt, 1)); g.setIndex(idx);
-    const m = new T.MeshStandardMaterial({ side: T.DoubleSide, roughness: .85, envMapIntensity: .4 }); m.userData.uh = true;
+    const m = new T.MeshStandardMaterial({ side: T.DoubleSide, roughness: .85, envMapIntensity: .4 }); m.userData.uh = m.userData.sade = true;
     m.onBeforeCompile = sh => { bind(sh); sh.vertexShader = 'attribute float aH; uniform float uTime; varying float vH; varying vec3 vWP;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
         vec3 ip = instanceMatrix[3].xyz; float w = sin(uTime*1.4 + ip.x*.35 + ip.z*.25)*.05 + sin(uTime*3.7 + ip.x*2.)*.015; transformed.x += w*aH; transformed.z += w*.6*aH; vH = aH; vWP = ip;`);
       sh.fragmentShader = `varying float vH; varying vec3 vWP; ${CLOUD_FN} ${UH_FN}\n` + sh.fragmentShader.replace('#include <normal_fragment_begin>', T.ShaderChunk.normal_fragment_begin.replace('gl_FrontFacing ? 1.0 : - 1.0', '1.0')).replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= (.5 + vH*.85) * uCim; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.82,.87,.93), uKar * (.45 + vH*.5));').replace('#include <opaque_fragment>', `

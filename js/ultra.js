@@ -1,7 +1,7 @@
 // Ultra High görüntü hattı. Yalnızca bu ayar seçilince indirilir; öbür ayarlar eskisi gibi doğrudan ekrana çizer.
 // Sahne ekrandan büyük, yüksek ışık aralıklı bir tampona çizilir; sonra köşe gölgesi, ışık parlaması, küçültme ve keskinleştirme uygulanır.
 import * as T from 'three';
-import { U } from './nature.js?v=29';
+import { U } from './nature.js?v=30';
 
 // ---------------- yumuşak güneş gölgesi ----------------
 // Gölge, onu düşüren nesneye yakınken keskin, uzaklaştıkça dağınıktır. Gölge türü PCF iken (yalnızca Ultra High) derlenir.
@@ -14,14 +14,20 @@ import { U } from './nature.js?v=29';
     vec2 g = abs( det ) > 1e-13 ? clamp( vec2( dy.y*dx.z - dx.y*dy.z, dx.x*dy.z - dy.x*dx.z ) / det, -2.5, 2.5 ) : vec2( 0. ); // yüzeyin eğimi: geniş örneklemede kendi kendini gölgelemesin
     if ( c.x <= 0. || c.x >= 1. || c.y <= 0. || c.y >= 1. || c.z >= 1. ) return 1.;
     float rot = fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( .06711056, .00583715 ) ) ) ) * 6.2831853, far = 0., hit = 0., lit = 0.; c.z += bias;
-    for ( int i = 0; i < 12; i ++ ) { float t = rot + float( i ) * 2.3999632; vec2 o = vec2( cos( t ), sin( t ) ) * ( float( i ) + .3 ) / 12. * .0055; float gap = c.z + dot( o, g ) - unpackRGBAToDepth( textureLod( m, c.xy + o, 0. ) ); if ( gap > 0. ) { far += gap; hit += 1.; } }
+    for ( int i = 0; i < 7; i ++ ) { float t = rot + float( i ) * 2.3999632; vec2 o = vec2( cos( t ), sin( t ) ) * ( float( i ) + .25 ) / 7. * .0045; float gap = c.z + dot( o, g ) - unpackRGBAToDepth( textureLod( m, c.xy + o, 0. ) ); if ( gap > 0. ) { far += gap; hit += 1.; } }
     if ( hit < .5 ) return 1.;
-    float r = clamp( far / hit * .038, .0003, .0055 );
-    for ( int i = 0; i < 20; i ++ ) { float t = rot + float( i ) * 2.3999632; vec2 o = vec2( cos( t ), sin( t ) ) * sqrt( ( float( i ) + .5 ) / 20. ) * r; lit += step( c.z + dot( o, g ), unpackRGBAToDepth( textureLod( m, c.xy + o, 0. ) ) ); }
-    return lit / 20.;
+    if ( hit > 6.5 && far / hit > .02 ) return 0.; // tam gölge
+    float r = clamp( far / hit * .034, .0003, .0045 );
+    for ( int i = 0; i < 11; i ++ ) { float t = rot + float( i ) * 2.3999632; vec2 o = vec2( cos( t ), sin( t ) ) * sqrt( ( float( i ) + .5 ) / 11. ) * r; lit += step( c.z + dot( o, g ), unpackRGBAToDepth( textureLod( m, c.xy + o, 0. ) ) ); }
+    return lit / 11.;
+  }
+  float uhSade( sampler2D m, vec2 sz, float bias, vec4 sc ) { // çim ve yapraklar için 4 okumalı hafif gölge
+    vec3 c = sc.xyz / sc.w; if ( c.x <= 0. || c.x >= 1. || c.y <= 0. || c.y >= 1. || c.z >= 1. ) return 1.; c.z += bias; vec2 tx = 1. / sz, p = c.xy * sz - .5, f = fract( p ), b = ( floor( p ) + .5 ) * tx;
+    vec4 d = vec4( unpackRGBAToDepth( textureLod( m, b, 0. ) ), unpackRGBAToDepth( textureLod( m, b + vec2( tx.x, 0. ), 0. ) ), unpackRGBAToDepth( textureLod( m, b + vec2( 0., tx.y ), 0. ) ), unpackRGBAToDepth( textureLod( m, b + tx, 0. ) ) ), s = step( vec4( c.z ), d );
+    return mix( mix( s.x, s.y, f.x ), mix( s.z, s.w, f.x ), f.y );
   }
 #endif
-` + s.slice(fn, a) + '\n#if defined( SHADOWMAP_TYPE_PCF )\n return mix( 1.0, uhShadow( shadowMap, shadowBias, shadowCoord ), shadowIntensity );\n#else\n' + s.slice(a, z) + '\n#endif\n' + s.slice(z);
+` + s.slice(fn, a) + '\n#if defined( SHADOWMAP_TYPE_PCF )\n#ifdef UH_SADE\n return mix( 1.0, uhSade( shadowMap, shadowMapSize, shadowBias, shadowCoord ), shadowIntensity );\n#else\n return mix( 1.0, uhShadow( shadowMap, shadowBias, shadowCoord ), shadowIntensity );\n#endif\n#else\n' + s.slice(a, z) + '\n#endif\n' + s.slice(z);
 }
 
 // ---------------- ekran geçişleri ----------------
@@ -137,7 +143,7 @@ export class Ultra {
   // ---------- açma, kapama, boyut ----------
   enable() {
     if (this.on) return; this.on = true; const w = this.w, r = this.r, s = w.sun.shadow; this.old = { size: s.mapSize.x, type: r.shadowMap.type, bias: s.bias, nb: s.normalBias, ani: U.uDet.value.anisotropy };
-    r.shadowMap.type = T.PCFShadowMap; this.#shadowSize(this.phone ? 4096 : Math.min(8192, r.capabilities.maxTextureSize)); s.normalBias = .03; s.bias = -.00022;
+    r.shadowMap.type = T.PCFShadowMap; this.#shadowSize(4096); s.normalBias = .03; s.bias = -.00022;
     U.uDet.value.anisotropy = Math.min(16, r.capabilities.getMaxAnisotropy()); U.uDet.value.needsUpdate = true; this.#defines(true); w.shadowDirty = true; w.shT = 1; this.full = true;
   }
   disable() {
@@ -145,7 +151,7 @@ export class Ultra {
     U.uDet.value.anisotropy = this.old.ani; U.uDet.value.needsUpdate = true; this.#defines(false); this.w.shadowDirty = true; this.w.shT = 1; this.#free(); this.dyn.dispose(); this.dyn.depthTexture.dispose(); for (const c of this.cube) c.dispose(); r.setRenderTarget(null);
   }
   #shadowSize(n) { const s = this.w.sun.shadow; s.map?.dispose(); s.map = null; s.mapSize.set(n, n); }
-  #defines(on) { const seen = new Set(); this.w.scene.traverse(o => { for (const m of [o.material].flat()) if (m && !seen.has(m)) { seen.add(m); if (m.userData.uh) { m.defines = { ...m.defines }; if (on) m.defines.ULTRA = ''; else delete m.defines.ULTRA; } m.needsUpdate = true; } }); }
+  #defines(on) { const seen = new Set(); this.w.scene.traverse(o => { for (const m of [o.material].flat()) if (m && !seen.has(m)) { seen.add(m); if (m.userData.uh) { m.defines = { ...m.defines }; if (on) { m.defines.ULTRA = ''; if (m.userData.sade) m.defines.UH_SADE = ''; } else { delete m.defines.ULTRA; delete m.defines.UH_SADE; } } m.needsUpdate = true; } }); }
   #free() { for (const t of [this.main, this.a0, this.a1, this.ldr, ...(this.mips || [])]) { t?.depthTexture?.dispose(); t?.dispose(); } this.main = this.mips = null; }
   /** w, h: ekran; cpr: ekranın nokta yoğunluğu; ipr: iç çizim yoğunluğu */
   size(w, h, cpr, ipr) {

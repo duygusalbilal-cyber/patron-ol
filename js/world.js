@@ -1,12 +1,12 @@
 // 3B şehir: zemin, trafik, yayalar, deniz, gece-gündüz, kamera ve efektler.
 import * as T from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { Builder } from './build.js?v=29';
-import { makeBuilding, palm, home } from './buildings.js?v=29';
-import { makeShip, FLEET, makeCar, PAINT, Crowd } from './vehicles.js?v=29';
-import { mergeGeometries } from './vendor-utils.js?v=29';
-import { U, UH_FN, lampLit, loadTextures, detailMaterial, Forest, Grass, makeSky, makeSea, Clouds, Billows, Gulls, islands } from './nature.js?v=29';
-import { jet, Planes, Weather, TEMA } from './hava.js?v=29';
+import { Builder } from './build.js?v=30';
+import { makeBuilding, palm, home } from './buildings.js?v=30';
+import { makeShip, FLEET, makeCar, PAINT, Crowd } from './vehicles.js?v=30';
+import { mergeGeometries } from './vendor-utils.js?v=30';
+import { U, UH_FN, lampLit, loadTextures, detailMaterial, Forest, Grass, makeSky, makeSea, Clouds, Billows, Gulls, islands } from './nature.js?v=30';
+import { jet, Planes, Weather, TEMA } from './hava.js?v=30';
 
 // Gölge: 16 okuma yerine 4 okumalı yumuşak kenar (4096 haritada aynı görünür, ekran kartını çok rahatlatır)
 { const c = T.ShaderChunk, s = c.shadowmap_pars_fragment, a = s.indexOf('#elif defined( SHADOWMAP_TYPE_PCF_SOFT )', s.indexOf('float getShadow(')), z = s.indexOf('#elif defined( SHADOWMAP_TYPE_VSM )', a); if (a > 0 && z > a) c.shadowmap_pars_fragment = s.slice(0, a) + `#elif defined( SHADOWMAP_TYPE_PCF_SOFT )
@@ -307,7 +307,7 @@ export class World {
   #uhDpr() { const m = devicePixelRatio || 1, a = (this.w || innerWidth) * (this.h || innerHeight); return Math.min(m < 2.5 ? m * 2 : m, 3, Math.max(m < 2.5 ? m : 1.5, Math.sqrt((m < 2.5 ? 8.8e6 : 3.8e6) / a))); }
   async #uhOpen() {
     if (!this.crowd) return; // sahne henüz kurulmadı; load() sonunda açılır
-    try { const { Ultra } = await import('./ultra.js?v=29'); if (this.quality !== 'uhigh') return; this.uh ??= new Ultra(this); this.uh.enable(); this.resize(); }
+    try { const { Ultra } = await import('./ultra.js?v=30'); if (this.quality !== 'uhigh') return; this.uh ??= new Ultra(this); this.uh.enable(); this.resize(); }
     catch (e) { console.warn('Ultra High açılamadı', e); this.uh?.disable(); this.uh = null; this.setQuality('ultra'); this.handlers.uhFail?.(); }
   }
   resize() { const w = this.canvas.clientWidth || innerWidth, h = this.canvas.clientHeight || innerHeight, uh = this.uh?.on, c = uh ? Math.min(devicePixelRatio || 1, 3) : this.dpr; this.w = w; this.h = h; this.renderer.setPixelRatio(c); this.renderer.setSize(w, h, false); if (uh) { this.dpr = Math.min(this.dpr, this.#uhDpr()); this.uh.size(w, h, c, this.dpr); } this.camera.aspect = w / h; this.camera.fov = w < h ? 30 : 24; this.camera.updateProjectionMatrix(); }
@@ -367,9 +367,10 @@ export class World {
   }
   /** Akıcılık denetimi: önce çözünürlüğü, sonra çim ve kalabalığı ayarlar. Ultra'da taban yüksektir. */
   #adapt(dt) {
+    if (this.uh?.on) { this.agir = dt > .11 ? (this.agir || 0) + 1 : 0; if (this.agir > 12) { this.agir = 0; this.setQuality('ultra'); this.handlers.uhFail?.(); return; } } // cihaz kaldıramıyorsa Ultra HD'ye dön
     if (this.quality === 'dusuk' || dt <= 0 || dt > .2) return; const a = this.ad ??= { t: 0, n: 0, wait: 2.5, ok: 0, cap: 9, base: 0, fails: 0 };
     if (a.wait > 0) { a.wait -= dt; a.t = a.n = 0; return; } a.t += dt; a.n++; if (a.t < 1) return; const ms = a.t / a.n * 1000; a.t = a.n = 0;
-    const uh = this.uh?.on, ultra = this.quality === 'ultra' || uh, lo = uh ? Math.min(devicePixelRatio || 1, 1.8) : ultra ? 2 : 1.4, lodLo = ultra ? .7 : .3, max = uh ? this.#uhDpr() : Math.min(devicePixelRatio || 1, ultra ? 3 : 2.5);
+    const uh = this.uh?.on, ultra = this.quality === 'ultra' || uh, lo = uh ? Math.min(devicePixelRatio || 1, 2) : ultra ? 2 : 1.4, lodLo = ultra ? .7 : .3, max = uh ? this.#uhDpr() : Math.min(devicePixelRatio || 1, ultra ? 3 : 2.5);
     if (a.base) { if (ms > a.base * .94) { if (++a.fails >= 2) { a.lock = true; this.dpr = a.d0; this.lod = a.l0; this.resize(); a.base = 0; return; } } else a.fails = 0; a.base = 0; } // telefon zaten 30 kareye kilitliyse (düşük güç modu) kaliteyi boşa düşürme
     if (a.lock) return;
     if (ms > 21) { if (this.dpr <= lo && this.lod <= lodLo) return; if (!a.fails) { a.d0 = this.dpr; a.l0 = this.lod; } a.base = ms; a.cap = this.dpr - .05; a.ok = 0; const k = ms > 30 ? .5 : .25; if (this.dpr > lo) { this.dpr = Math.max(lo, this.dpr - k); this.resize(); } else this.lod = Math.max(lodLo, this.lod - .3); a.wait = .4; }
