@@ -5,7 +5,7 @@ body{font:600 15px/1.3 ui-rounded,"SF Pro Rounded","Arial Rounded MT Bold",syste
 button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-action:manipulation}
 button:focus-visible{outline:3px solid #58b6ff;outline-offset:2px}
 [hidden]{display:none!important}
-#view{position:absolute;inset:0;width:100%;height:100%;touch-action:none;display:block}
+#view{position:absolute;inset:0;width:100%;height:100%;touch-action:none;display:block;background:#000}
 /* üst bilgi */
 #hud{position:absolute;top:calc(var(--st) + 10px);left:12px;right:12px;display:flex;align-items:flex-start;gap:8px;pointer-events:none}
 .money{background:var(--navy);color:#fff;border-radius:16px;padding:7px 16px 8px;box-shadow:0 3px 0 #0a1827}

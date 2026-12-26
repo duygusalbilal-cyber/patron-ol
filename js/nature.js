@@ -1,10 +1,11 @@
 // Doğa: dokular, yapraklı ağaçlar, rüzgârda sallanan çim, deniz, gökyüzü, bulutlar, martılar.
 import * as T from 'three';
-import { mergeGeometries } from './vendor-utils.js?v=28';
+import { mergeGeometries } from './vendor-utils.js?v=29';
 
 export const U = { // bütün malzemelerin paylaştığı değerler
   uDet: { value: null }, uTime: { value: 0 }, uNight: { value: 0 }, uSun: { value: new T.Vector3(-.42, .76, .49).normalize() },
   uHor: { value: new T.Color(0xcfe6f2) }, uZen: { value: new T.Color(0x2f78c4) }, uGlow: { value: new T.Color(0xfff0d0) }, uCover: { value: .5 }, uCim: { value: new T.Vector3(1, 1, 1) }, uKar: { value: 0 }, uShip: { value: Array.from({ length: 7 }, () => new T.Vector4(0, 9999, 0, 1)) }, uShipL: { value: Array.from({ length: 7 }, () => new T.Vector3(1, 1, 0)) },
+  uDynT: { value: null }, uDynM: { value: new T.Matrix4() }, uDynP: { value: new T.Vector4() }, uCity: { value: null }, uCityP: { value: new T.Vector3(6.3, 5.5, 0) }, // yalnızca Ultra High (ultra.js)
 };
 const M = new T.Matrix4(), Q = new T.Quaternion(), P = new T.Vector3(), S = new T.Vector3(), UP = new T.Vector3(0, 1, 0), C = new T.Color();
 
@@ -20,13 +21,53 @@ export const CLOUD_FN = `
   uniform highp sampler2DArray uDet; uniform float uTime, uNight, uKar; uniform vec3 uCim;
   float cloudShade(vec2 p){ vec2 q = p*.0062 + uTime*vec2(.0016,.0007); float c = texture(uDet, vec3(q, 8.)).b*.65 + texture(uDet, vec3(q*2.3+.37, 8.)).b*.35; return 1. - smoothstep(.54,.74,c)*.36*(1.-uNight); }`;
 const bind = sh => { for (const k in U) sh.uniforms[k] = U[k]; };
+/** Ultra High: hareketli nesnelerin gölgesi, şehir yansıması ve gerçekten aydınlatan sokak lambaları. Öbür ayarlarda derlenmez. */
+export const UH_FN = `
+  #ifdef ULTRA
+  uniform highp sampler2D uDynT; uniform mat4 uDynM; uniform vec4 uDynP; uniform samplerCube uCity; uniform vec3 uCityP;
+  float dynSh(vec3 p){ vec3 c = (uDynM*vec4(p,1.)).xyz; vec2 e = min(c.xy, 1.-c.xy); float f = smoothstep(0.,.06,min(e.x,e.y)), s = 0.; if (f <= 0. || c.z >= 1.) return 1.;
+    float a = fract(52.9829189*fract(dot(gl_FragCoord.xy, vec2(.06711056,.00583715))))*6.2831853; for (int i = 0; i < 10; i++) { float t = a + float(i)*2.3999632; s += step(c.z - uDynP.y, textureLod(uDynT, c.xy + vec2(cos(t),sin(t))*sqrt((float(i)+.5)/10.)*uDynP.x, 0.).r); } return mix(1., s*.1, f); }
+  vec3 cityRefl(vec3 p, vec3 r, float lod, vec3 miss){ vec3 q = 1./(r + (step(0.,r)*2.-1.)*1e-4), a = (vec3(-37.,-.6,-44.) - p)*q, b = (vec3(37.,34.,44.) - p)*q, lo = min(a,b), hi = max(a,b); float t0 = max(max(lo.x,lo.y),lo.z), t1 = min(min(hi.x,hi.y),hi.z);
+    if (t1 < max(t0, 0.)) return miss; return textureLod(uCity, p + r*(t0 > 0. ? t0 + 4. : min(t1, 14.)) - uCityP, lod).rgb; }
+  vec3 lampLight(vec3 p, vec3 n){ if (uNight < .02 || p.y > 9.) return vec3(0.); vec2 b = floor(p.xz/12.6 + vec2(2.,2.5)); float e = 0.;
+    for (int i = 0; i < 8; i++) { vec2 c = b + vec2(i & 1, (i >> 1) & 1); if (c.x < 0. || c.x > 4. || c.y < 0. || c.y > 5.) continue; float k = i < 4 ? 1. : -1.;
+      vec3 L = vec3((c.x - 2.)*12.6 + 4.86*k + .34, 2.76, (c.y - 2.5)*12.6 - 2.2*k) - p; float d2 = dot(L,L), l = inversesqrt(d2), w = max(0., 1. - d2/70.); e += w*w*(.12 + .88*max(dot(n,L)*l, 0.))*mix(.05, 1., smoothstep(.12,.88,L.y*l))/(d2*.32 + .55); }
+    return vec3(1.,.58,.26)*e*uNight*5.; }
+  #endif
+`;
+/** Ultra High'da sokak lambasıyla aydınlanan hazır malzeme (araba, yaya, gemi) */
+export function lampLit(m) {
+  const old = m.onBeforeCompile, key = 'lamba' + old.toString(); m.userData.uh = true; m.customProgramCacheKey = () => key;
+  m.onBeforeCompile = sh => { old.call(m, sh); bind(sh);
+    sh.vertexShader = 'varying vec3 vLP;\n' + sh.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>
+      vec4 lp4 = vec4(transformed, 1.);
+      #ifdef USE_INSTANCING
+        lp4 = instanceMatrix * lp4;
+      #endif
+      vLP = (modelMatrix * lp4).xyz;`);
+    sh.fragmentShader = `uniform float uNight; varying vec3 vLP; ${UH_FN}\n` + sh.fragmentShader.replace('#include <opaque_fragment>', `
+      #ifdef ULTRA
+        outgoingLight += diffuseColor.rgb * lampLight(vLP, inverseTransformDirection(normal, viewMatrix));
+      #endif
+      #include <opaque_fragment>`); };
+  return m;
+}
+const DYN = T.ShaderChunk.lights_fragment_begin.replace('vDirectionalShadowCoord[ i ] ) : 1.0;', `vDirectionalShadowCoord[ i ] ) : 1.0;
+		#ifdef ULTRA
+		directLight.color *= dynSh( vWP );
+		#endif`), LAMP = `
+      #ifdef ULTRA
+        outgoingLight += diffuseColor.rgb * lampLight(vWP, inverseTransformDirection(normal, viewMatrix));
+      #endif
+`;
 
 /** Şehir malzemesine yüzey dokusu ekler. aSurf: 0 sıva 1 asfalt 2 taş 3 çim 4 kum 5 kiremit 6 tuğla */
 export function detailMaterial(mat) {
+  mat.userData.uh = true;
   mat.onBeforeCompile = sh => {
     bind(sh);
     sh.vertexShader = 'attribute float aSurf; varying vec3 vOP, vON, vWP; varying float vSf;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvOP = position; vON = normal; vSf = aSurf; vWP = (modelMatrix * vec4(position,1.)).xyz;');
-    sh.fragmentShader = `varying vec3 vOP, vON, vWP; varying float vSf; ${CLOUD_FN}\n` + sh.fragmentShader
+    sh.fragmentShader = `varying vec3 vOP, vON, vWP; varying float vSf; ${CLOUD_FN} ${UH_FN}\n` + sh.fragmentShader.replace('#include <lights_fragment_begin>', DYN)
       .replace('#include <color_fragment>', `#include <color_fragment>
         vec3 an = abs(vON); vec3 tB, tT; vec2 duv; float sf = floor(vSf + .5);
         if (an.y > an.x && an.y > an.z) { duv = vWP.xz; tT = vec3(1,0,0); tB = vec3(0,0,1); }
@@ -47,7 +88,7 @@ export function detailMaterial(mat) {
         if (uKar > .01 && vON.y > .45) { float kn = texture(uDet, vec3(vWP.xz * .06, 8.)).b * .6 + texture(uDet, vec3(vWP.zx * .31, 0.)).b * .4, ko = sf > .5 && sf < 1.5 ? .22 : sf > 1.5 && sf < 2.5 ? .5 : sf > 3.5 && sf < 4.5 ? .62 : sf > 6.5 ? .35 : 1.; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.84,.89,.95) * (.88 + det.b * .22), uKar * ko * smoothstep(.72 - ko * .52, .9 - ko * .5, kn)); }`)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = sf > 2.5 && sf < 3.5 ? .95 : clamp(roughnessFactor * (det.a + .12), .2, 1.);')
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nvec2 dn = (det.rg * 2. - 1.) * str; normal = normalize(normal + mat3(viewMatrix) * (tT * dn.x + tB * dn.y) * .85);')
-      .replace('#include <opaque_fragment>', 'outgoingLight *= cloudShade(vWP.xz);\n#include <opaque_fragment>');
+      .replace('#include <opaque_fragment>', `outgoingLight *= cloudShade(vWP.xz);${LAMP}#include <opaque_fragment>`);
   };
   return mat;
 }
@@ -95,18 +136,21 @@ function palmTrunk() { const o = []; for (let i = 0; i < 9; i++) { const g = new
 function shrub() { let s = 5; const r = () => (s = s * 16807 % 2147483647) / 2147483647, o = []; for (let i = 0; i < 26; i++) { const d = new T.Vector3(r() - .5, r() * .7, r() - .5).normalize(), p = d.clone().multiplyScalar(.24 + r() * .08); p.y = p.y * .85 + .08; o.push(quad(p, d.clone().add(new T.Vector3(0, .4, 0)).normalize(), .32 + r() * .1, r() * 6.3, d, .55 + p.y * 1.3, .15)); } return mergeGeometries(o); }
 
 function foliageMaterial(map, coverage = true) {
-  const m = new T.MeshStandardMaterial({ map, alphaTest: .42, side: T.DoubleSide, vertexColors: true, roughness: .72, envMapIntensity: .55 }); m.alphaToCoverage = coverage && (devicePixelRatio || 1) < 2.5;
+  const m = new T.MeshStandardMaterial({ map, alphaTest: .42, side: T.DoubleSide, vertexColors: true, roughness: .72, envMapIntensity: .55 }); m.alphaToCoverage = coverage && (devicePixelRatio || 1) < 2.5; m.userData.uh = true;
   m.onBeforeCompile = sh => {
     bind(sh);
     sh.vertexShader = 'attribute float aWind; uniform float uTime; varying vec3 vWP;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
       vec3 ip = (instanceMatrix * vec4(0.,0.,0.,1.)).xyz; float gust = sin(uTime*.7 + ip.x*.12 + ip.z*.09)*.5 + .5;
       float sw = sin(uTime*1.7 + ip.x*.8 + ip.z*.6 + position.y)*(.018+.04*gust) + sin(uTime*4.3 + position.x*5. + position.z*4. + ip.x)*.014;
       transformed.xz += vec2(sw, sw*.6) * aWind; vWP = (instanceMatrix * vec4(transformed,1.)).xyz;`);
-    sh.fragmentShader = `varying vec3 vWP; ${CLOUD_FN}\n uniform vec3 uSun;\n` + sh.fragmentShader
+    sh.fragmentShader = `varying vec3 vWP; ${CLOUD_FN} ${UH_FN}\n uniform vec3 uSun;\n` + sh.fragmentShader
       .replace('#include <normal_fragment_begin>', T.ShaderChunk.normal_fragment_begin.replace('gl_FrontFacing ? 1.0 : - 1.0', '1.0'))
       .replace('#include <map_fragment>', '#include <map_fragment>\n float lum = sampledDiffuseColor.g; diffuseColor.rgb *= mix(vec3(1.15,1.25,.95), vec3(1.75,1.7,1.3), lum); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.86,.9,.96), uKar * .45 * smoothstep(.35, .8, lum));')
       .replace('#include <opaque_fragment>', `float back = pow(max(0., dot(normalize(vViewPosition), mat3(viewMatrix) * -uSun)), 2.); outgoingLight += diffuseColor.rgb * vec3(.95,1.,.5) * (back*.5 + .07) * (1.-uNight);
-        outgoingLight *= cloudShade(vWP.xz);\n#include <opaque_fragment>`);
+        #ifdef ULTRA
+          outgoingLight = outgoingLight*1.08 + diffuseColor.rgb*vec3(.2,.25,.13)*(1.-uNight*.9);
+        #endif
+        outgoingLight *= cloudShade(vWP.xz);${LAMP}#include <opaque_fragment>`);
   };
   return m;
 }
@@ -150,10 +194,14 @@ export class Grass {
   constructor(scene, areas) {
     const pos = [], hgt = [], idx = []; for (let b = 0; b < 7; b++) { const a = b * 2.4, r = .05 + (b % 3) * .05, cx = Math.cos(a) * r, cz = Math.sin(a) * r, dx = -Math.sin(a + b) * .02, dz = Math.cos(a + b) * .02, h = .17 + (b * 37 % 10) * .014, lx = Math.cos(a) * .07, lz = Math.sin(a) * .07, k = pos.length / 3; pos.push(cx - dx, 0, cz - dz, cx + dx, 0, cz + dz, cx + lx, h, cz + lz); hgt.push(0, 0, 1); idx.push(k, k + 1, k + 2); }
     const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(pos.map((_, i) => i % 3 === 1 ? 1 : 0), 3)); g.setAttribute('aH', new T.Float32BufferAttribute(hgt, 1)); g.setIndex(idx);
-    const m = new T.MeshStandardMaterial({ side: T.DoubleSide, roughness: .85, envMapIntensity: .4 });
+    const m = new T.MeshStandardMaterial({ side: T.DoubleSide, roughness: .85, envMapIntensity: .4 }); m.userData.uh = true;
     m.onBeforeCompile = sh => { bind(sh); sh.vertexShader = 'attribute float aH; uniform float uTime; varying float vH; varying vec3 vWP;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
         vec3 ip = instanceMatrix[3].xyz; float w = sin(uTime*1.4 + ip.x*.35 + ip.z*.25)*.05 + sin(uTime*3.7 + ip.x*2.)*.015; transformed.x += w*aH; transformed.z += w*.6*aH; vH = aH; vWP = ip;`);
-      sh.fragmentShader = `varying float vH; varying vec3 vWP; ${CLOUD_FN}\n` + sh.fragmentShader.replace('#include <normal_fragment_begin>', T.ShaderChunk.normal_fragment_begin.replace('gl_FrontFacing ? 1.0 : - 1.0', '1.0')).replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= (.5 + vH*.85) * uCim; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.82,.87,.93), uKar * (.45 + vH*.5));').replace('#include <opaque_fragment>', 'outgoingLight *= cloudShade(vWP.xz);\n#include <opaque_fragment>'); };
+      sh.fragmentShader = `varying float vH; varying vec3 vWP; ${CLOUD_FN} ${UH_FN}\n` + sh.fragmentShader.replace('#include <normal_fragment_begin>', T.ShaderChunk.normal_fragment_begin.replace('gl_FrontFacing ? 1.0 : - 1.0', '1.0')).replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= (.5 + vH*.85) * uCim; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.82,.87,.93), uKar * (.45 + vH*.5));').replace('#include <opaque_fragment>', `
+      #ifdef ULTRA
+        outgoingLight = outgoingLight*1.12 + diffuseColor.rgb*vec3(.12,.14,.07)*(1.-uNight*.9);
+      #endif
+      outgoingLight *= cloudShade(vWP.xz);${LAMP}#include <opaque_fragment>`); };
     let s = 77; const r = () => (s = s * 16807 % 2147483647) / 2147483647, pts = []; for (const [x, z, w, d, ex, q] of areas) { const n = Math.round(w * d * q); for (let i = 0; i < n; i++) { const px = (r() - .5) * w, pz = (r() - .5) * d; if (!ex || !ex(px, pz)) pts.push([x + px, z + pz]); } } for (let i = pts.length - 1; i > 0; i--) { const j = r() * (i + 1) | 0;[pts[i], pts[j]] = [pts[j], pts[i]]; }
     this.total = pts.length; const im = this.mesh = new T.InstancedMesh(g, m, pts.length); im.frustumCulled = false; im.receiveShadow = true; im.renderOrder = 3; const c1 = new T.Color(0x55842b), c2 = new T.Color(0x8fa93f), fl = [0xffffff, 0xf7d84a, 0xe86a8a, 0xb58be8];
     pts.forEach(([x, z], i) => { const h = r(), f = i % 23 === 0; im.setMatrixAt(i, M.compose(P.set(x, .02, z), Q.setFromAxisAngle(UP, h * 6.3), S.set(f ? .9 : 1.1 + h * .5, .8 + r() * .8, f ? .9 : 1.1 + h * .5))); im.setColorAt(i, f ? C.set(fl[i / 23 % 4 | 0]) : C.copy(c1).lerp(c2, r() * .8)); }); scene.add(im);
@@ -175,7 +223,7 @@ export function makeSky() {
         if (d.y > .004) { vec2 q = d.xz/(d.y+.09)*.085 + uTime*vec2(.0011,.0005); float n = den(q); float cv = smoothstep(uCover, uCover+.2, n);
           float lit = clamp((n - den(q + uSun.xz*.018))*3.4 + .62, 0., 1.); vec3 cc = mix(mix(uHor*.72, uZen, .18), vec3(1.05,1.02,.98), lit); cc = mix(cc, vec3(.09,.12,.2)*(.6+lit), uNight); cc += uGlow*pow(max(sd,0.),10.)*.4*(1.-uNight);
           c = mix(c, cc, cv * smoothstep(.0,.1,d.y) * .93);
-          vec3 g = floor(d*190.); float st = step(.9965, hs(g)); c += st * uNight * (1.-cv) * (.4 + .6*sin(uTime*2. + hs(g+3.)*40.)) * smoothstep(.02,.2,d.y); }
+          vec3 g = floor(d*190.); float st = step(.985, hs(g)) * smoothstep(.3, .06, length(fract(d*190.) - .5)) * (.5 + 1.1*hs(g+7.)); c += st * uNight * (1.-cv) * (.4 + .6*sin(uTime*2. + hs(g+3.)*40.)) * smoothstep(.02,.2,d.y); }
         gl_FragColor = vec4(c, 1.);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
@@ -187,7 +235,7 @@ export function makeSky() {
 export function makeSea(half) {
   const m = new T.ShaderMaterial({ uniforms: Object.assign({ uHalf: { value: half }, uFade: { value: 1 } }, U),
     vertexShader: 'varying vec3 w; void main(){ vec4 p = modelMatrix * vec4(position,1.); w = p.xyz; gl_Position = projectionMatrix * viewMatrix * p; }',
-    fragmentShader: `${CLOUD_FN} ${SKY_FN} varying vec3 w; uniform vec2 uHalf; uniform vec4 uShip[7]; uniform vec3 uShipL[7];
+    fragmentShader: `${CLOUD_FN} ${UH_FN} ${SKY_FN} varying vec3 w; uniform vec2 uHalf; uniform vec4 uShip[7]; uniform vec3 uShipL[7];
       vec4 wt(vec2 p){ return texture(uDet, vec3(p, 7.)); }
       void main(){
         vec2 p = w.xz; vec2 q = abs(p) - uHalf; float d = length(max(q,0.)) + min(max(q.x,q.y),0.) - 15.; vec2 q1 = abs(p - vec2(53.,-13.)) - vec2(8.,13.), q2 = abs(p - vec2(0.,68.)) - vec2(32.,9.); d = min(d, 2.2 + min(length(max(q1,0.)), length(max(q2,0.))));
@@ -206,7 +254,11 @@ export function makeSea(half) {
         c += turq * max(0., n.x + n.y)*.35 * (1.-smoothstep(20.,90.,dep)); // dalga sırtından süzülen ışık
         float sh = cloudShade(p); c *= mix(1., .11, uNight) * sh;
         // yansıma ve güneş pırıltısı
-        float fr = .02 + .98*pow(1. - max(dot(N,vd),0.), 5.); vec3 R = reflect(-vd, N); R.y = abs(R.y); vec3 sk = skyCol(R); c = mix(c, sk, clamp(fr*1.05,0.,.92));
+        float fr = .02 + .98*pow(1. - max(dot(N,vd),0.), 5.); vec3 R = reflect(-vd, N); R.y = abs(R.y); vec3 sk = skyCol(R);
+        #ifdef ULTRA
+          sk = cityRefl(w, normalize(vec3(R.x, R.y*.8 + .01, R.z)), 1.5 + dist*.006, sk);
+        #endif
+        c = mix(c, sk, clamp(fr*1.05,0.,.92));
         vec3 H = normalize(vd + uSun); float sp = pow(max(dot(normalize(vec3(n.x*1.25,1.,n.y*1.25)),H),0.), 260.); c += uGlow * sp * mix(5.5, .5, uNight) * sh;
         // köpük: kıyıya koşan dalgalar ve açıkta tek tük beyazlık
         float fo = wt(p*.16 + n*.35).a, fo2 = wt(p*.41 - n*.3 + .3).a; float ph = d*.42 + t*.42 + (texture(uDet, vec3(p*.03, 8.)).b-.5)*5.; float wave = pow(.5+.5*sin(ph), 7.) * smoothstep(15., 1.5, d) ;
@@ -221,7 +273,7 @@ export function makeSea(half) {
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }` });
-  const s = new T.Mesh(new T.CircleGeometry(3200, 64).rotateX(-Math.PI / 2), m); s.frustumCulled = false; s.renderOrder = 8; return s;
+  m.userData.uh = true; const s = new T.Mesh(new T.CircleGeometry(3200, 64).rotateX(-Math.PI / 2), m); s.frustumCulled = false; s.renderOrder = 8; return s;
 }
 
 // ---------------- hacimli görünen bulutlar + duman ----------------

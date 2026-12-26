@@ -1,12 +1,12 @@
 // 3B şehir: zemin, trafik, yayalar, deniz, gece-gündüz, kamera ve efektler.
 import * as T from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { Builder } from './build.js?v=28';
-import { makeBuilding, palm, home } from './buildings.js?v=28';
-import { makeShip, FLEET, makeCar, PAINT, Crowd } from './vehicles.js?v=28';
-import { mergeGeometries } from './vendor-utils.js?v=28';
-import { U, loadTextures, detailMaterial, Forest, Grass, makeSky, makeSea, Clouds, Billows, Gulls, islands } from './nature.js?v=28';
-import { jet, Planes, Weather, TEMA } from './hava.js?v=28';
+import { Builder } from './build.js?v=29';
+import { makeBuilding, palm, home } from './buildings.js?v=29';
+import { makeShip, FLEET, makeCar, PAINT, Crowd } from './vehicles.js?v=29';
+import { mergeGeometries } from './vendor-utils.js?v=29';
+import { U, UH_FN, lampLit, loadTextures, detailMaterial, Forest, Grass, makeSky, makeSea, Clouds, Billows, Gulls, islands } from './nature.js?v=29';
+import { jet, Planes, Weather, TEMA } from './hava.js?v=29';
 
 // Gölge: 16 okuma yerine 4 okumalı yumuşak kenar (4096 haritada aynı görünür, ekran kartını çok rahatlatır)
 { const c = T.ShaderChunk, s = c.shadowmap_pars_fragment, a = s.indexOf('#elif defined( SHADOWMAP_TYPE_PCF_SOFT )', s.indexOf('float getShadow(')), z = s.indexOf('#elif defined( SHADOWMAP_TYPE_VSM )', a); if (a > 0 && z > a) c.shadowmap_pars_fragment = s.slice(0, a) + `#elif defined( SHADOWMAP_TYPE_PCF_SOFT )
@@ -72,16 +72,16 @@ export class World {
 
   #materials() {
     this.mat = detailMaterial(new T.MeshStandardMaterial({ vertexColors: true, roughness: .82, metalness: 0 }));
-    const glass = this.glassMat = new T.MeshStandardMaterial({ vertexColors: true, roughness: .07, metalness: .35, envMapIntensity: 2.4 });
+    const glass = this.glassMat = new T.MeshStandardMaterial({ vertexColors: true, roughness: .07, metalness: .35, envMapIntensity: 2.4 }); glass.userData.uh = true;
     glass.onBeforeCompile = sh => { // aLit: 0 düz koyu cam (araç), 0-0.995 arkasında oda olan pencere, 1 ışık kaynağı
-      for (const k of ['uNight', 'uDet', 'uHor', 'uZen', 'uTime']) sh.uniforms[k] = U[k];
+      for (const k of ['uNight', 'uDet', 'uHor', 'uZen', 'uTime', 'uDynT', 'uDynM', 'uDynP', 'uCity', 'uCityP']) sh.uniforms[k] = U[k];
       sh.vertexShader = 'attribute float aLit; varying float vLit; varying vec3 vWP, vWN;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
         vLit = aLit; vec4 wp4 = vec4(position,1.); vec3 wn = normal;
         #ifdef USE_INSTANCING
           wp4 = instanceMatrix * wp4; wn = mat3(instanceMatrix) * wn;
         #endif
         vWP = (modelMatrix * wp4).xyz; vWN = mat3(modelMatrix) * wn;`);
-      sh.fragmentShader = `uniform float uNight, uTime; uniform vec3 uHor, uZen; uniform highp sampler2DArray uDet; varying float vLit; varying vec3 vWP, vWN;
+      sh.fragmentShader = `uniform float uNight, uTime; uniform vec3 uHor, uZen; uniform highp sampler2DArray uDet; varying float vLit; varying vec3 vWP, vWN; ${UH_FN}
         float h3(vec3 p){ p = fract(p*vec3(.1031,.1030,.0973)); p += dot(p, p.yzx + 33.33); return fract((p.x+p.y)*p.z); }
         vec3 room(vec3 ro, vec3 rd, float id, out float lum){ vec3 sz = vec3(1.25,1.02,1.25), q = ro/sz, d = rd/sz, c = floor(q + d*.002), t = (c + step(vec3(0.), d) - q)/(d + vec3(1e-5)*sign(d+1e-6)); float m = min(t.x, min(t.y, t.z)); vec3 hp = q + d*m - c; float h = h3(c + floor(id*97.)); vec3 w = mix(vec3(.62,.55,.45), vec3(.5,.56,.6), h), col;
           if (m == t.y) col = d.y > 0. ? vec3(.8) * (1. + 2.5*smoothstep(.16,.08,length(hp.xz-.5))) : mix(vec3(.3,.2,.12), vec3(.38,.36,.33), step(.5,h)); else { col = w; vec2 uv = m == t.x ? hp.zy : hp.xy; if (uv.y < .36 && abs(uv.x-.5) < .33) col = mix(vec3(.22,.14,.09), vec3(.2,.26,.33), step(.4, fract(h*7.))); if (uv.y > .5 && uv.y < .76 && abs(uv.x-.5) < .16) col = vec3(.25,.35,.4) + .3*fract(h*13.); }
@@ -89,16 +89,23 @@ export class World {
         \n` + sh.fragmentShader
         .replace('#include <color_fragment>', `#include <color_fragment>
           float rl = 0.; vec3 rm = vec3(0.); bool isRoom = vLit > .001 && vLit < .995;
-          if (isRoom) { rm = room(vWP, normalize(vWP - cameraPosition), vLit, rl); float bl = fract(vLit*31.); vec3 cu = mix(vec3(.75,.72,.66), vec3(.6,.55,.47), fract(vLit*53.)); vec2 bu = abs(vWN.z) > abs(vWN.x) ? vWP.xy : vWP.zy; if (bl > .72) rm = mix(rm, cu*(.72 + .28*sin(bu.y*90.)), .92); else if (bl > .5) rm = mix(rm, cu*(.75 + .25*sin(bu.x*60.)), .8*smoothstep(.35,.5,abs(fract(bu.x*1.1)-.5)+.08)); diffuseColor.rgb = rm * mix(.42, .07, uNight) * mix(vec3(1.), diffuseColor.rgb*2.4, .35); }`)
+          if (isRoom) { rm = room(vWP, normalize(vWP - cameraPosition), vLit, rl); float bl = fract(vLit*31.); vec3 cu = mix(vec3(.75,.72,.66), vec3(.6,.55,.47), fract(vLit*53.)); vec2 bu = abs(vWN.z) > abs(vWN.x) ? vWP.xy : vWP.zy; if (bl > .72) rm = mix(rm, cu*(.72 + .28*sin(bu.y*90.)*(1. - smoothstep(.9, 2.6, fwidth(bu.y*90.)))), .92); else if (bl > .5) rm = mix(rm, cu*(.75 + .25*sin(bu.x*60.)*(1. - smoothstep(.9, 2.6, fwidth(bu.x*60.)))), .8*smoothstep(.35,.5,abs(fract(bu.x*1.1)-.5)+.08)); diffuseColor.rgb = rm * mix(.42, .07, uNight) * mix(vec3(1.), diffuseColor.rgb*2.4, .35); }`)
         .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
           float on = step(.42, vLit) * smoothstep(vLit * .5, vLit * .5 + .25, uNight * 1.1); vec3 warm = mix(vec3(1., .62, .28), vec3(1., .82, .55), fract(vLit * 13.));
-          totalEmissiveRadiance += vLit > .995 ? diffuseColor.rgb * (.3 + uNight * 1.5) : isRoom ? rm * warm * on * 1.5 : vec3(0.);`)
+          #ifdef ULTRA
+            totalEmissiveRadiance += vLit > .995 ? diffuseColor.rgb * (.3 + uNight * 6.) : isRoom ? rm * warm * vec3(1., .87, .64) * on * (.9 + fract(vLit * 71.) * 1.1) : vec3(0.);
+          #else
+          totalEmissiveRadiance += vLit > .995 ? diffuseColor.rgb * (.3 + uNight * 1.5) : isRoom ? rm * warm * on * 1.5 : vec3(0.);
+          #endif`)
         .replace('#include <opaque_fragment>', `if (vLit < .995) { vec3 vd = normalize(vWP - cameraPosition), wn = normalize(vWN), rr = reflect(vd, wn); float fr = .2 + .8*pow(1. - abs(dot(vd, wn)), 3.);
             vec3 sk = mix(uHor*1.05, uZen*1.25, clamp(rr.y*1.1 + .25, 0., 1.)); vec2 cq = (rr.xz/(abs(rr.y)+.35))*.09 + vWP.xz*.0035 + vWP.y*.004 + uTime*.0006; sk = mix(sk, vec3(1.), smoothstep(.5,.72,texture(uDet, vec3(cq,8.)).b)*.75*(1.-uNight)); sk *= mix(.55, 1., smoothstep(-.35,.15,rr.y));
+            #ifdef ULTRA
+              sk = mix(sk, cityRefl(vWP, rr, vLit < .001 ? 2.5 : 1., sk), vLit < .001 ? .6 : .82);
+            #endif
             outgoingLight = outgoingLight*(1.-fr*.55) + sk*fr*(vLit < .001 ? .42 : .62); }\n#include <opaque_fragment>`);
     };
     glass.roughness = .04; glass.metalness = .1; glass.envMapIntensity = 1.9;
-    this.paintMat = new T.MeshPhysicalMaterial({ roughness: .38, metalness: .25, clearcoat: 1, clearcoatRoughness: .06, envMapIntensity: 1.5 }); this.trimMat = new T.MeshStandardMaterial({ vertexColors: true, roughness: .45, metalness: .25, envMapIntensity: 1.1 });
+    this.paintMat = lampLit(new T.MeshPhysicalMaterial({ roughness: .38, metalness: .25, clearcoat: 1, clearcoatRoughness: .06, envMapIntensity: 1.5 })); this.trimMat = lampLit(new T.MeshStandardMaterial({ vertexColors: true, roughness: .45, metalness: .25, envMapIntensity: 1.1 }));
     this.signCache = new Map();
   }
 
@@ -246,7 +253,7 @@ export class World {
   }
 
   #people() {
-    const N = 130; this.crowd = new Crowd(this.scene, N); this.walkers = []; this.pBlob = new T.InstancedMesh(this.blob.geometry, this.blob.material, N); this.pBlob.frustumCulled = false; this.scene.add(this.pBlob);
+    const N = 130; this.crowd = new Crowd(this.scene, N); lampLit(this.crowd.m.material); this.walkers = []; this.pBlob = new T.InstancedMesh(this.blob.geometry, this.blob.material, N); this.pBlob.frustumCulled = false; this.scene.add(this.pBlob);
     for (let i = 0; i < N; i++) this.walkers.push({ c: i % COLS, r: (i * 7) % ROWS, s: i * 9.7, v: (.34 + Math.random() * .2) * (i % 2 ? 1 : -1), h: 4.9 - (i % 4) * .13, k: .92 + Math.random() * .16, p: Math.random() * 9 });
   }
   #movePeople(dt) {
@@ -292,8 +299,18 @@ export class World {
   setDevelopment(n, animate) { let grew = 0; for (const t of this.towers) if (!t.g.visible && n >= t.at) { t.g.visible = true; t.anim = animate ? 0 : 1; grew++; this.shadowDirty = true; } return grew; }
 
   // ---------- kamera ----------
-  setQuality(q) { this.quality = q; const m = devicePixelRatio || 1; this.dpr = q === 'ultra' ? Math.min(m, 3) : q === 'dusuk' ? Math.min(m, 1.5) : Math.min(m, 2.5); this.lod = q === 'dusuk' ? .4 : 1; this.ad = null; if (this.w) this.resize(); }
-  resize() { const w = this.canvas.clientWidth || innerWidth, h = this.canvas.clientHeight || innerHeight; this.w = w; this.h = h; this.renderer.setPixelRatio(this.dpr); this.renderer.setSize(w, h, false); this.camera.aspect = w / h; this.camera.fov = w < h ? 30 : 24; this.camera.updateProjectionMatrix(); }
+  setQuality(q) {
+    this.quality = q; const m = devicePixelRatio || 1, uh = q === 'uhigh'; this.dpr = uh ? this.#uhDpr() : q === 'ultra' ? Math.min(m, 3) : q === 'dusuk' ? Math.min(m, 1.5) : Math.min(m, 2.5); this.lod = q === 'dusuk' ? .4 : 1; this.ad = null;
+    if (uh) this.#uhOpen(); else this.uh?.disable(); if (this.w) this.resize();
+  }
+  /** Ultra High iç çizim yoğunluğu: masaüstünde ekranın iki katı (en çok 4K kadar nokta), telefonda ekranın kendisi */
+  #uhDpr() { const m = devicePixelRatio || 1, a = (this.w || innerWidth) * (this.h || innerHeight); return Math.min(m < 2.5 ? m * 2 : m, 3, Math.max(m < 2.5 ? m : 1.5, Math.sqrt((m < 2.5 ? 8.8e6 : 3.8e6) / a))); }
+  async #uhOpen() {
+    if (!this.crowd) return; // sahne henüz kurulmadı; load() sonunda açılır
+    try { const { Ultra } = await import('./ultra.js?v=29'); if (this.quality !== 'uhigh') return; this.uh ??= new Ultra(this); this.uh.enable(); this.resize(); }
+    catch (e) { console.warn('Ultra High açılamadı', e); this.uh?.disable(); this.uh = null; this.setQuality('ultra'); this.handlers.uhFail?.(); }
+  }
+  resize() { const w = this.canvas.clientWidth || innerWidth, h = this.canvas.clientHeight || innerHeight, uh = this.uh?.on, c = uh ? Math.min(devicePixelRatio || 1, 3) : this.dpr; this.w = w; this.h = h; this.renderer.setPixelRatio(c); this.renderer.setSize(w, h, false); if (uh) { this.dpr = Math.min(this.dpr, this.#uhDpr()); this.uh.size(w, h, c, this.dpr); } this.camera.aspect = w / h; this.camera.fov = w < h ? 30 : 24; this.camera.updateProjectionMatrix(); }
   focus(i, sheet = true) { this.cam.ttilt = 0; const o = this.lotObj[i], p = o.group.position, d = this.lots[i].sea ? 84 : clamp(38 + o.h * 1.5, 40, 72); this.cam.tdist = d; const off = sheet && this.w < this.h ? d * .15 : 0, a = this.cam.taz; this.cam.tx = p.x + Math.sin(a) * (off - o.h * .2); this.cam.tz = p.z + Math.cos(a) * (off - o.h * .2); this.cam.vx = this.cam.vz = 0; }
   cinema(on) { this.cine = on; this.ct = 0; if (!on) { this.cam.ttilt = 0; this.cam.tdist = 92; } }
   overview() { this.cam.ttilt = 0; this.cam.tdist = this.w < this.h ? 142 : 100; this.cam.tx = 0; this.cam.tz = 3; }
@@ -345,14 +362,14 @@ export class World {
     this.scene.fog.color.copy(U.uHor.value);
     this.sun.color.set(0xffedcf).lerp(COL.set(0xff9a56), dusk * .8).lerp(COL.set(0x8fb0ff), n * n); this.sun.intensity = lerp(th.kar ? 3 : 3.7, th.gece ? 1.1 : .8, n) * (1 - st * .72); if (th.gece) this.sun.color.set(th.sun); if (this.flash > 0) { this.flash -= .05; this.sun.intensity += 5 * Math.max(0, this.flash) * (Math.sin(this.flash * 40) > -.3 ? 1 : 0); }
     this.hemi.color.set(0xcfe4ff).lerp(new T.Color(0x5a78c8), n); this.hemi.groundColor.set(0x8d8a62).lerp(new T.Color(0x2a3050), n); this.hemi.intensity = lerp(.8, .7, n) * (1 - st * .35); this.scene.environmentIntensity = lerp(.5, .1, n) * (1 - st * .3);
-    this.poolMat.opacity = n * .85; this.beamMat.opacity = n * .55; this.pools.visible = this.beam.visible = n > .02;
+    const uh = this.uh?.on; if (uh) { this.sun.intensity *= 1 - n * .38; this.hemi.intensity *= 1 - n * .36; } this.poolMat.opacity = n * .85; this.beamMat.opacity = n * (uh ? .2 : .55); this.pools.visible = n > .02 && !uh; this.beam.visible = n > .02; this.blob.material.opacity = uh ? .16 : .5; // Ultra High'da lambalar ve gölgeler gerçektir
     for (const m of this.signCache.values()) m.emissiveIntensity = lerp(.12, .95, n);
   }
   /** Akıcılık denetimi: önce çözünürlüğü, sonra çim ve kalabalığı ayarlar. Ultra'da taban yüksektir. */
   #adapt(dt) {
     if (this.quality === 'dusuk' || dt <= 0 || dt > .2) return; const a = this.ad ??= { t: 0, n: 0, wait: 2.5, ok: 0, cap: 9, base: 0, fails: 0 };
     if (a.wait > 0) { a.wait -= dt; a.t = a.n = 0; return; } a.t += dt; a.n++; if (a.t < 1) return; const ms = a.t / a.n * 1000; a.t = a.n = 0;
-    const ultra = this.quality === 'ultra', lo = ultra ? 2 : 1.4, lodLo = ultra ? .7 : .3, max = Math.min(devicePixelRatio || 1, ultra ? 3 : 2.5);
+    const uh = this.uh?.on, ultra = this.quality === 'ultra' || uh, lo = uh ? Math.min(devicePixelRatio || 1, 1.8) : ultra ? 2 : 1.4, lodLo = ultra ? .7 : .3, max = uh ? this.#uhDpr() : Math.min(devicePixelRatio || 1, ultra ? 3 : 2.5);
     if (a.base) { if (ms > a.base * .94) { if (++a.fails >= 2) { a.lock = true; this.dpr = a.d0; this.lod = a.l0; this.resize(); a.base = 0; return; } } else a.fails = 0; a.base = 0; } // telefon zaten 30 kareye kilitliyse (düşük güç modu) kaliteyi boşa düşürme
     if (a.lock) return;
     if (ms > 21) { if (this.dpr <= lo && this.lod <= lodLo) return; if (!a.fails) { a.d0 = this.dpr; a.l0 = this.lod; } a.base = ms; a.cap = this.dpr - .05; a.ok = 0; const k = ms > 30 ? .5 : .25; if (this.dpr > lo) { this.dpr = Math.max(lo, this.dpr - k); this.resize(); } else this.lod = Math.max(lodLo, this.lod - .3); a.wait = .4; }
@@ -374,8 +391,8 @@ export class World {
     if (this.forestDirty) { this.forest.rebuild(); this.forestDirty = false; this.shadowDirty = true; }
     this.shT = (this.shT || 0) + dt; if (this.shadowDirty && this.shT > .16) { this.shT = 0; this.renderer.shadowMap.needsUpdate = true; this.shadowDirty = false; this.forest.cull(null); }
     else { this.fr ??= new T.Frustum(); this.fr.setFromProjectionMatrix(M.multiplyMatrices(this.camera.projectionMatrix, this.camera.matrixWorldInverse)); this.forest.cull(this.fr.planes); }
-    this.renderer.render(this.scene, this.camera);
-    this.#adapt(real);
+    if (this.uh?.on) this.uh.render(dt); else this.renderer.render(this.scene, this.camera);
+    if (!this.adaptOff) this.#adapt(real);
     this.crowd.m.count = this.pBlob.count = Math.round(130 * Math.max(.35, this.lod) * (this.cam.dist > 105 ? .7 : 1));
   }
 }

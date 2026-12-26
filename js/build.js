@@ -1,6 +1,6 @@
 // Geometri atölyesi: parçaları tek bir renkli geometride birleştirir (bina başına 2 çizim çağrısı).
 import * as T from 'three';
-import { mergeGeometries } from './vendor-utils.js?v=28';
+import { mergeGeometries } from './vendor-utils.js?v=29';
 
 const geoCache = new Map();
 const memo = (k, f) => { if (!geoCache.has(k)) geoCache.set(k, f()); return geoCache.get(k); };
@@ -67,7 +67,7 @@ export class Builder {
   roof(w, h, d, c, x, y, z, ry = 0) { return this.put(PRISM, c, x, y, z, w, h, d, ry); }
   torus(r, t, c, x, y, z, rx = 0) { return this.put(memo(`t${(t / r).toFixed(2)}`, () => new T.TorusGeometry(1, t / r, 8, 28)), c, x, y, z, r, r, r, 0, rx); }
   /** cam: lit = gece ışığının yanma eşiği (0..1), 1 her zaman yanar */
-  pane(w, h, d, x, y, z, c = 0x5f93b4, lit = this.rnd()) { return this.put(BOX, c, x, y + h / 2, z, w, h, d, 0, 0, 0, lit); }
+  pane(w, h, d, x, y, z, c = 0x5f93b4, lit = this.rnd() * .99) { return this.put(BOX, c, x, y + h / 2, z, w, h, d, 0, 0, 0, lit); }
   glow(r, c, x, y, z) { return this.put(memo('i1', () => new T.IcosahedronGeometry(1, 1)), c, x, y, z, r, r, r, 0, 0, 0, 1); }
   bar(w, h, d, c, x, y, z) { return this.put(BOX, c, x, y + h / 2, z, w, h, d, 0, 0, 0, 1); }
 

@@ -1,6 +1,6 @@
 // Havaalanı uçakları, yağmur ve kar
 import * as T from 'three';
-import { Builder } from './build.js?v=28';
+import { Builder } from './build.js?v=29';
 
 const BX = new T.BoxGeometry(1, 1, 1);
 /** Yolcu uçağı, burun +x yönünde, tekerler y = 0 */

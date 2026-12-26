@@ -7,6 +7,7 @@
 - `engine/textures.cpp`: Asfalt, taş, çim, kum, tuğla, su ve bulut dokularını cihazda üreten C++ kodu.
 - `js/vehicles.js`: Gemiler, arabalar, otobüs ve yayalar.
 - `js/nature.js`: Deniz, gökyüzü, bulutlar, ağaçlar, çim ve martılar.
+- `js/ultra.js`: Ultra High görüntü (süper örnekleme, köşe gölgesi, yumuşak ve hareketli gölgeler, yansıma, ışık parlaması). Yalnızca bu ayar seçilince indirilir.
 - `js/world.js`: Three.js ile 3B şehir (trafik, yayalar, deniz, gece-gündüz, kamera).
 - `js/buildings.js`: 12 binanın kademeli modelleri. `js/build.js`: geometri birleştirici.
 - `js/main.js`, `js/data.js`, `css/game.css`: arayüz, görevler, metinler.
