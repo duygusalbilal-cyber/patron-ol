@@ -1,7 +1,7 @@
 // Ultra High görüntü hattı. Yalnızca bu ayar seçilince indirilir; öbür ayarlar eskisi gibi doğrudan ekrana çizer.
 // Sahne ekrandan büyük, yüksek ışık aralıklı bir tampona çizilir; sonra köşe gölgesi, ışık parlaması, küçültme ve keskinleştirme uygulanır.
 import * as T from 'three';
-import { U } from './nature.js?v=30';
+import { U } from './nature.js?v=31';
 
 // ---------------- yumuşak güneş gölgesi ----------------
 // Gölge, onu düşüren nesneye yakınken keskin, uzaklaştıkça dağınıktır. Gölge türü PCF iken (yalnızca Ultra High) derlenir.

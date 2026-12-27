@@ -1,11 +1,11 @@
 // Doğa: dokular, yapraklı ağaçlar, rüzgârda sallanan çim, deniz, gökyüzü, bulutlar, martılar.
 import * as T from 'three';
-import { mergeGeometries } from './vendor-utils.js?v=30';
+import { mergeGeometries } from './vendor-utils.js?v=31';
 
 export const U = { // bütün malzemelerin paylaştığı değerler
   uDet: { value: null }, uTime: { value: 0 }, uNight: { value: 0 }, uSun: { value: new T.Vector3(-.42, .76, .49).normalize() },
   uHor: { value: new T.Color(0xcfe6f2) }, uZen: { value: new T.Color(0x2f78c4) }, uGlow: { value: new T.Color(0xfff0d0) }, uCover: { value: .5 }, uCim: { value: new T.Vector3(1, 1, 1) }, uKar: { value: 0 }, uShip: { value: Array.from({ length: 7 }, () => new T.Vector4(0, 9999, 0, 1)) }, uShipL: { value: Array.from({ length: 7 }, () => new T.Vector3(1, 1, 0)) },
-  uDynT: { value: null }, uDynM: { value: new T.Matrix4() }, uDynP: { value: new T.Vector4() }, uCity: { value: null }, uCityP: { value: new T.Vector3(6.3, 5.5, 0) }, // yalnızca Ultra High (ultra.js)
+  uDalga: { value: 0 }, uDynT: { value: null }, uDynM: { value: new T.Matrix4() }, uDynP: { value: new T.Vector4() }, uCity: { value: null }, uCityP: { value: new T.Vector3(6.3, 5.5, 0) }, // yalnızca Ultra High (ultra.js)
 };
 const M = new T.Matrix4(), Q = new T.Quaternion(), P = new T.Vector3(), S = new T.Vector3(), UP = new T.Vector3(0, 1, 0), C = new T.Color();
 
@@ -234,8 +234,8 @@ export function makeSky() {
 // ---------------- deniz ----------------
 export function makeSea(half) {
   const m = new T.ShaderMaterial({ uniforms: Object.assign({ uHalf: { value: half }, uFade: { value: 1 } }, U),
-    vertexShader: 'varying vec3 w; void main(){ vec4 p = modelMatrix * vec4(position,1.); w = p.xyz; gl_Position = projectionMatrix * viewMatrix * p; }',
-    fragmentShader: `${CLOUD_FN} ${UH_FN} ${SKY_FN} varying vec3 w; uniform vec2 uHalf; uniform vec4 uShip[7]; uniform vec3 uShipL[7];
+    vertexShader: 'uniform float uTime, uDalga; uniform vec2 uHalf; varying vec3 w; void main(){ vec4 p = modelMatrix * vec4(position,1.); float d = length(max(abs(p.xz) - uHalf, 0.)) - 15.; p.y += uDalga*smoothstep(3., 26., d)*(1. - smoothstep(300., 700., d))*(sin(p.x*.2 + uTime*1.5)*1.5 + sin(p.z*.24 - uTime*1.2 + p.x*.08)*1.3 + .5); w = p.xyz; gl_Position = projectionMatrix * viewMatrix * p; }',
+    fragmentShader: `${CLOUD_FN} ${UH_FN} ${SKY_FN} varying vec3 w; uniform float uDalga; uniform vec2 uHalf; uniform vec4 uShip[7]; uniform vec3 uShipL[7];
       vec4 wt(vec2 p){ return texture(uDet, vec3(p, 7.)); }
       void main(){
         vec2 p = w.xz; vec2 q = abs(p) - uHalf; float d = length(max(q,0.)) + min(max(q.x,q.y),0.) - 15.; vec2 q1 = abs(p - vec2(53.,-13.)) - vec2(8.,13.), q2 = abs(p - vec2(0.,68.)) - vec2(32.,9.); d = min(d, 2.2 + min(length(max(q1,0.)), length(max(q2,0.))));
@@ -244,7 +244,7 @@ export function makeSea(half) {
         vec2 n = (wt(p*.021 + t*vec2(.0045,.003)).rg - .5)*1.15 + (wt(p.yx*.047 - t*vec2(.008,-.005)).rg - .5)*.95;
         float nr = 1. - smoothstep(60., 260., dist);
         n += ((wt(p*.13 + t*vec2(.018,.012)).rg - .5)*.8 + (wt(p.yx*.33 - t*vec2(.03,.022)).rg - .5)*.45) * (.25 + .75*nr);
-        float far = smoothstep(120., 900., dist); vec3 N = normalize(vec3(n.x*.62, 1. , n.y*.62) * vec3(1.-far*.6,1.,1.-far*.6));
+        n += uDalga*vec2(cos(p.x*.2 + t*1.5)*.5 + cos(p.x*.61 - t*2.1 + p.y*.3)*.3, cos(p.y*.24 - t*1.2 + p.x*.08)*.5 + cos(p.y*.55 + t*1.9)*.3); float far = smoothstep(120., 900., dist); vec3 N = normalize(vec3(n.x*.62, 1. , n.y*.62) * vec3(1.-far*.6,1.,1.-far*.6));
         // derinlik: kıyıda kum görünür, açıkta lacivert
         float swell = texture(uDet, vec3(p*.013 + t*.002, 8.)).b; float dep = max(0., d + (swell-.5)*5.);
         vec3 sand = vec3(.78,.68,.47) * (.8 + texture(uDet, vec3((p+n*1.2)*.11, 4.)).b*.4);
@@ -263,7 +263,7 @@ export function makeSea(half) {
         // köpük: kıyıya koşan dalgalar ve açıkta tek tük beyazlık
         float fo = wt(p*.16 + n*.35).a, fo2 = wt(p*.41 - n*.3 + .3).a; float ph = d*.42 + t*.42 + (texture(uDet, vec3(p*.03, 8.)).b-.5)*5.; float wave = pow(.5+.5*sin(ph), 7.) * smoothstep(15., 1.5, d) ;
         float edge = 1. - smoothstep(.0, 1.7 + .7*sin(t*.42 + swell*6.), d); float foam = clamp(edge*1.25 - (1.-fo)*.42, 0., 1.) + wave*smoothstep(.28,.8,fo*.75+fo2*.45)*.95;
-        float cap = smoothstep(.80,.97, texture(uDet, vec3(p*.02 + t*.004, 8.)).a) * smoothstep(.42,.85,fo) * smoothstep(12.,40.,d); foam += cap*.28*nr;
+        float cap = smoothstep(.80,.97, texture(uDet, vec3(p*.02 + t*.004, 8.)).a) * smoothstep(.42,.85,fo) * smoothstep(12.,40.,d); foam += cap*.28*nr + uDalga*smoothstep(.45, 1.4, w.y + 1.15)*smoothstep(.3,.8,fo)*.7;
         for (int i = 0; i < 7; i++) { vec2 r = p - uShip[i].xy, dr = uShip[i].zw; float L = uShipL[i].x, B = uShipL[i].y, a = -dot(r, dr) + L*.5, s = abs(r.x*dr.y - r.y*dr.x); if (a < -L*.1 || a > L*5. || s > L*1.6) continue; float k = max(0., a - L);
           float core = smoothstep(B*.62 + k*.05, B*.1, s) * step(L*.9, a) * exp(-k/(L*1.5)); float arm = B*.35 + a*.26, v = exp(-pow((s - arm)/(.10*B + a*.022 + .06), 2.)) * exp(-a/(L*1.5)) * smoothstep(-L*.05, L*.15, a); float side = smoothstep(B*.26 + .1, 0., abs(s - B*.5)) * step(a, L*1.05) * step(0., a);
           foam += (core*(.35 + fo*.9) + v*(.12 + fo*.95) + side*(.25 + fo2*.6)) * uShipL[i].z; }
@@ -273,7 +273,7 @@ export function makeSea(half) {
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }` });
-  m.userData.uh = true; const s = new T.Mesh(new T.CircleGeometry(3200, 64).rotateX(-Math.PI / 2), m); s.frustumCulled = false; s.renderOrder = 8; return s;
+  m.userData.uh = true; const s = new T.Mesh((() => { const g = new T.RingGeometry(.001, 1, 144, 150), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), k = Math.hypot(x, y); p.setXY(i, x * 3200 * k * k, y * 3200 * k * k); } return g.rotateX(-Math.PI / 2); })(), m); s.frustumCulled = false; s.renderOrder = 8; return s;
 }
 
 // ---------------- hacimli görünen bulutlar + duman ----------------

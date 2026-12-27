@@ -1,12 +1,13 @@
 // 3B şehir: zemin, trafik, yayalar, deniz, gece-gündüz, kamera ve efektler.
 import * as T from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { Builder } from './build.js?v=30';
-import { makeBuilding, palm, home } from './buildings.js?v=30';
-import { makeShip, FLEET, makeCar, PAINT, Crowd } from './vehicles.js?v=30';
-import { mergeGeometries } from './vendor-utils.js?v=30';
-import { U, UH_FN, lampLit, loadTextures, detailMaterial, Forest, Grass, makeSky, makeSea, Clouds, Billows, Gulls, islands } from './nature.js?v=30';
-import { jet, Planes, Weather, TEMA } from './hava.js?v=30';
+import { Builder } from './build.js?v=31';
+import { makeBuilding, palm, home } from './buildings.js?v=31';
+import { makeShip, FLEET, makeCar, PAINT, Crowd } from './vehicles.js?v=31';
+import { mergeGeometries } from './vendor-utils.js?v=31';
+import { U, UH_FN, lampLit, loadTextures, detailMaterial, Forest, Grass, makeSky, makeSea, Clouds, Billows, Gulls, islands } from './nature.js?v=31';
+import { jet, Planes, Weather, TEMA } from './hava.js?v=31';
+import { AfetSahne } from './turkiye.js?v=31';
 
 // Gölge: 16 okuma yerine 4 okumalı yumuşak kenar (4096 haritada aynı görünür, ekran kartını çok rahatlatır)
 { const c = T.ShaderChunk, s = c.shadowmap_pars_fragment, a = s.indexOf('#elif defined( SHADOWMAP_TYPE_PCF_SOFT )', s.indexOf('float getShadow(')), z = s.indexOf('#elif defined( SHADOWMAP_TYPE_VSM )', a); if (a > 0 && z > a) c.shadowmap_pars_fragment = s.slice(0, a) + `#elif defined( SHADOWMAP_TYPE_PCF_SOFT )
@@ -271,7 +272,7 @@ export class World {
     // sıcak hava balonu (hediye)
     const k = new Builder(50), cc = [0xe63946, 0xffffff, 0xffb020, 0xffffff]; for (let i = 0; i < 12; i++) k.raw(new T.SphereGeometry(2.6, 3, 14, i * Math.PI / 6, Math.PI / 6 + .01, 0, Math.PI * .86), new T.Matrix4().makeTranslation(0, 4.6, 0), cc[i % 4]);
     k.box(1.2, .9, 1.2, 0xa9743f, 0, 0, 0).box(1.35, .16, 1.35, 0x7d5430, 0, .85, 0).box(.7, .55, .7, 0xffc93c, 0, .8, 0).box(.76, .57, .16, 0xe63946, 0, .8, 0); for (const [x, z] of [[.5, .5], [-.5, .5], [.5, -.5], [-.5, -.5]]) k.cyl(.02, .02, 1.6, 0x7d5430, x, .9, z, 5);
-    this.planes = new Planes(this.scene, m => { const q = this.#mesh(m); q.scale.setScalar(1.15); return q; }, 0, 73.3); this.weather = new Weather(this.scene);
+    this.planes = new Planes(this.scene, m => { const q = this.#mesh(m); q.scale.setScalar(1.15); return q; }, 0, 73.3); this.weather = new Weather(this.scene); this.afet = new AfetSahne(this);
     this.balloon = this.#mesh(k.finish()); this.balloon.visible = false; this.scene.add(this.balloon);
   }
   #emit(pool, o) { const p = pool.p[pool.i++ % pool.p.length]; Object.assign(p, { r: Math.random() * 6 }, o); p.max = p.life; }
@@ -307,7 +308,7 @@ export class World {
   #uhDpr() { const m = devicePixelRatio || 1, a = (this.w || innerWidth) * (this.h || innerHeight); return Math.min(m < 2.5 ? m * 2 : m, 3, Math.max(m < 2.5 ? m : 1.5, Math.sqrt((m < 2.5 ? 8.8e6 : 3.8e6) / a))); }
   async #uhOpen() {
     if (!this.crowd) return; // sahne henüz kurulmadı; load() sonunda açılır
-    try { const { Ultra } = await import('./ultra.js?v=30'); if (this.quality !== 'uhigh') return; this.uh ??= new Ultra(this); this.uh.enable(); this.resize(); }
+    try { const { Ultra } = await import('./ultra.js?v=31'); if (this.quality !== 'uhigh') return; this.uh ??= new Ultra(this); this.uh.enable(); this.resize(); }
     catch (e) { console.warn('Ultra High açılamadı', e); this.uh?.disable(); this.uh = null; this.setQuality('ultra'); this.handlers.uhFail?.(); }
   }
   resize() { const w = this.canvas.clientWidth || innerWidth, h = this.canvas.clientHeight || innerHeight, uh = this.uh?.on, c = uh ? Math.min(devicePixelRatio || 1, 3) : this.dpr; this.w = w; this.h = h; this.renderer.setPixelRatio(c); this.renderer.setSize(w, h, false); if (uh) { this.dpr = Math.min(this.dpr, this.#uhDpr()); this.uh.size(w, h, c, this.dpr); } this.camera.aspect = w / h; this.camera.fov = w < h ? 30 : 24; this.camera.updateProjectionMatrix(); }
@@ -362,7 +363,7 @@ export class World {
     this.scene.fog.color.copy(U.uHor.value);
     this.sun.color.set(0xffedcf).lerp(COL.set(0xff9a56), dusk * .8).lerp(COL.set(0x8fb0ff), n * n); this.sun.intensity = lerp(th.kar ? 3 : 3.7, th.gece ? 1.1 : .8, n) * (1 - st * .72); if (th.gece) this.sun.color.set(th.sun); if (this.flash > 0) { this.flash -= .05; this.sun.intensity += 5 * Math.max(0, this.flash) * (Math.sin(this.flash * 40) > -.3 ? 1 : 0); }
     this.hemi.color.set(0xcfe4ff).lerp(new T.Color(0x5a78c8), n); this.hemi.groundColor.set(0x8d8a62).lerp(new T.Color(0x2a3050), n); this.hemi.intensity = lerp(.8, .7, n) * (1 - st * .35); this.scene.environmentIntensity = lerp(.5, .1, n) * (1 - st * .3);
-    const uh = this.uh?.on; if (uh) { this.sun.intensity *= 1 - n * .38; this.hemi.intensity *= 1 - n * .36; } this.poolMat.opacity = n * .85; this.beamMat.opacity = n * (uh ? .2 : .55); this.pools.visible = n > .02 && !uh; this.beam.visible = n > .02; this.blob.material.opacity = uh ? .16 : .5; // Ultra High'da lambalar ve gölgeler gerçektir
+    if (this.sicak) { this.sun.intensity *= 1.1; this.sun.color.lerp(COL.set(0xffc27a), .2 * (1 - n)); } const uh = this.uh?.on; if (uh) { this.sun.intensity *= 1 - n * .38; this.hemi.intensity *= 1 - n * .36; } this.poolMat.opacity = n * .85; this.beamMat.opacity = n * (uh ? .2 : .55); this.pools.visible = n > .02 && !uh; this.beam.visible = n > .02; this.blob.material.opacity = uh ? .16 : .5; // Ultra High'da lambalar ve gölgeler gerçektir
     for (const m of this.signCache.values()) m.emissiveIntensity = lerp(.12, .95, n);
   }
   /** Akıcılık denetimi: önce çözünürlüğü, sonra çim ve kalabalığı ayarlar. Ultra'da taban yüksektir. */
@@ -382,7 +383,7 @@ export class World {
     this.#camera(dt); this.#sky(); if (this.cars.length) this.#moveCars(dt); this.#movePeople(dt); this.#particles(dt);
     if (this.wheel) this.wheel.children.forEach(m => m.rotation.z += dt * .16);
     this.boats.forEach((b, i) => { b.a += b.v * dt; const sg = Math.sign(b.v), px = Math.cos(b.a) * (b.r * .95 + 7) + 7, pz = Math.sin(b.a) * (b.r * 1.08 + 9) + 9, tx = -Math.sin(b.a) * .95 * sg, tz = Math.cos(b.a) * 1.08 * sg, l = Math.hypot(tx, tz), big = b.k === 'yuk' ? .1 : b.k === 'vapur' ? .3 : 1; b.g.position.set(px, -1.15 + Math.sin(this.time * .9 + b.r) * .06 * big, pz); b.g.rotation.set((b.k === 'surat' ? -.07 : 0) + Math.sin(this.time * .7 + b.r) * .025 * big, Math.atan2(tx, tz), Math.sin(this.time * .8 + b.r) * .05 * big + (b.k === 'yelkenli' ? .13 : 0)); U.uShip.value[i].set(px, pz, tx / l, tz / l); });
-    this.planes.update(dt, this.jets || 0); if (this.storm > 0) { this.storm -= dt; if (Math.random() < dt * .16) { this.flash = 1; this.handlers.thunder?.(); } } this.weather.update(dt, this.cam, this.dpr, this.storm > 0, this.tema?.kar);
+    this.planes.update(dt, this.jets || 0); if (this.storm > 0) { this.storm -= dt; if (Math.random() < dt * .16) { this.flash = 1; this.handlers.thunder?.(); } } this.weather.update(dt, this.cam, this.dpr, this.storm > 0 || this.yagmur > 0, this.tema?.kar); this.afet.update(dt);
     this.clouds.update(dt, this.camera, this.night); this.gulls.update(dt, this.night); this.grass.detail(this.cam.dist, this.lod);
     for (const o of this.lotObj) if (o.anim < 1) { o.anim = Math.min(1, o.anim + dt / 1.3); const s = elastic(o.anim); o.group.scale.set(lerp(.86, 1, Math.min(1, o.anim * 3)), Math.max(.02, s), lerp(.86, 1, Math.min(1, o.anim * 3))); this.shadowDirty = true; }
     for (const t of this.towers) if (t.anim < 1) { t.anim = Math.min(1, t.anim + dt / 2.4); t.g.scale.y = Math.max(.01, 1 - Math.pow(1 - t.anim, 3)); this.shadowDirty = true; }

@@ -1,9 +1,10 @@
 // Oyun akışı: motor (C++) ↔ şehir (three.js) ↔ arayüz
-import { loadEngine } from './engine.js?v=30';
-import { BIZ, LOTS, LOT_IS, LOT_UNI, LOT_CAMI, NB, ORDER, BASE, RES, MISSIONS, fmt, tl, dur, tierOf } from './data.js?v=30';
-import { RAKIP, yaris, olaySec, kodYap, kodOku } from './olay.js?v=30';
-import { EZAN, IL, simdi, vakitler, ilDegisti, oku, sustur } from './ezan.js?v=30';
-import { play, unlock, setSound } from './sound.js?v=30';
+import { loadEngine } from './engine.js?v=31';
+import { BIZ, LOTS, LOT_IS, LOT_UNI, LOT_CAMI, NB, ORDER, BASE, RES, MISSIONS, fmt, tl, dur, tierOf } from './data.js?v=31';
+import { RAKIP, yaris, olaySec, kodYap, kodOku } from './olay.js?v=31';
+import { EZAN, IL, simdi, vakitler, ilDegisti, oku, sustur } from './ezan.js?v=31';
+import { play, unlock, setSound } from './sound.js?v=31';
+import { kur } from './turkiye.js?v=31';
 
 const $ = id => document.getElementById(id), el = (h) => { const t = document.createElement('template'); t.innerHTML = h.trim(); return t.content.firstChild; };
 const today = (d = 0) => new Date(Date.now() - d * 864e5).toLocaleDateString('en-CA');
@@ -35,13 +36,13 @@ function syncCity(anim = false) {
 // ---------- eylemler ----------
 function collect(i) { const v = x.collect(i); if (!v) return; play('coin'); if (world) { const p = world.lotScreen(i); fly(p.x, p.y, '+' + tl(v)); world.burst(i, 9); } }
 function buy(i, n) {
-  const first = !g.lv(i), a = g.lv(i), m = x.next_milestone(a); if (!x.buy(i, n)) { play('no'); return; }
+  const first = !g.lv(i), a = g.lv(i), m = x.next_milestone(a); const c0 = x.biz_cost(i, n); if (!x.buy(i, n)) { play('no'); return; } TR.geri(i, c0);
   play('buy'); if (first) toast(`${BIZ[i].name} açıldı!`, true); else if (g.lv(i) >= m && tierOf(a) === tierOf(g.lv(i))) { toast(`${BIZ[i].name} ${m}. seviye: gelir ×2`, true); play('star'); }
   world?.burst(i, 5); syncCity(true); draw(true); g.save();
 }
 function hire(i) { if (!x.hire(i)) return play('no'); play('star'); toast(`${BIZ[i].man} işe başladı. Gelir artık otomatik.`); draw(true); g.save(); }
 function work(e) { const v = x.work(), b = $('work'); if (!v) { play('no'); b.classList.add('no'); setTimeout(() => b.classList.remove('no'), 250); return; } play('tap'); const r = b.getBoundingClientRect(); fly(r.left + r.width / 2 + (Math.random() - .5) * 50, r.top - 4, '+' + tl(v)); if (world && Math.random() < .5) world.burst(LOT_IS, 2); }
-function mission() { const m = MISSIONS[g.meta.mission]; if (!m) return open('mis'); if (m.now(g) < m.goal) return hint(g.meta.mission); const r = reward(m.r); x.add_money(r); g.meta.mission++; play('star'); toast(`Görev tamam: +${tl(r)}`, true); g.save(); draw(true); }
+function mission() { const m = MISSIONS[g.meta.mission]; if (!m) return open('mis'); if (m.now(g) < m.goal) return hint(g.meta.mission); const r = reward(m.r); x.add_money(r); g.meta.mission++; TR.basla(); play('star'); toast(`Görev tamam: +${tl(r)}`, true); g.save(); draw(true); }
 function hint(k) { const t = MISSIONS[k].t, i = BIZ.findIndex(b => t.toLocaleLowerCase('tr').startsWith(b.name.split(' ')[0].toLocaleLowerCase('tr').replace(/k$/, ''))); if (i >= 0) pick(i); else open(/araştırma/.test(t) ? 'res' : /rakib/.test(t) ? 'mis' : /şehre/.test(t) ? 'city' : 'biz'); }
 function daily() { if (g.meta.day === today()) return; g.meta.streak = g.meta.day === today(1) ? g.meta.streak % 7 + 1 : 1; g.meta.day = today(); const r = dailyReward(g.meta.streak); x.add_money(r); play('star'); toast(`${g.meta.streak}. gün ödülü: +${tl(r)}`, true); g.save(); draw(true); }
 function gift() { if (!world) return; world.stopBalloon(); giftAt = 130 + Math.random() * 90; play('star'); const c = Math.max(100, x.rps() * 60, x.work_reward() * 6); modal(`<div class="e">🎈</div><h2>Balondan hediye çıktı</h2><p>Birini seç.</p>`, [[`+${tl(c)} nakit`, () => { x.add_money(c); play('coin'); draw(true); }], ['60 saniye boyunca gelir ×3', () => { x.boost(3, 60); play('star'); draw(true); }, 'gold']]); }
@@ -62,8 +63,9 @@ function evTick(dt) {
   if (evWas && !(g.S[13] > 0)) { evWas = false; const f = evEnd; evEnd = null; f && f(); }
   if (evNow) { evLeft -= dt; $('olay').querySelector('u').style.transform = `scaleX(${Math.max(0, evLeft / 40)})`; if (evLeft <= 0) { const q = evNow; evNow = null; $('olay').hidden = true; if (q.d !== undefined) q.o[q.d][1](); } return; }
   if (g.S[13] > 0 || g.totalLv() < 8 || world?.cine || !$('modal').hidden) return;
-  evAt -= dt; if (evAt <= 0) { evAt = 210 + Math.random() * 170; evShow(olaySec(evApi)); }
+  evAt -= dt; if (evAt <= 0) { evAt = 110 + Math.random() * 90; evShow(TR.olay() || olaySec(evApi)); }
 }
+const TR = kur({ g: () => g, x: () => x, w: () => world, base, toast, play, draw: f => draw(f), open: t => open(t), ev: evApi });
 // ---------- rakip patron ----------
 const rk = () => g.meta.rk || (g.meta.rk = { n: 0, on: false }), rkWho = () => RAKIP[rk().n % RAKIP.length];
 function rkStart() { g.meta.rk = yaris(g, x, base); play('build'); toast(`${rkWho()[0]} ile yarış başladı!`, true); open(null); g.save(); }
@@ -117,13 +119,13 @@ const V = {
     const n = buyN(i), c = x.biz_cost(i, n), mc = x.manager_cost(i), m = x.next_milestone(v);
     return `<div class="hd"><h2>${b.icon} ${b.name}</h2>${modes()}${X}</div><div class="card"><div class="stats" style="margin-top:0"><div><small>Seviye</small><b>${v}</b></div><div><small>Kazanç</small><b>${tl(x.biz_rev(i))}</b></div><div><small>Süre</small><b>${x.biz_cycle(i).toLocaleString('tr-TR', { maximumFractionDigits: 1 })} sn</b></div></div>
       <div class="tiers">${[10, 25, 50, 100].map(k => `<span class="${v >= k ? 'on' : ''}">${v >= k ? '★' : ''} ${k}</span>`).join('')}</div><p>${m}. seviyede gelir ikiye katlanır${m <= 100 ? ' ve bina büyür' : ''}.</p>
-      <div class="two"><button class="btn" data-a="buy" data-i="${i}" data-n="${n}" ${c > g.S[1] ? 'disabled' : ''}>${tl(c)}<small>+${n} seviye</small></button>${g.man(i) ? `<button class="btn gold" disabled>${b.man}<small>Çalışıyor</small></button>` : `<button class="btn gold" data-a="hire" data-i="${i}" ${mc > g.S[1] ? 'disabled' : ''}>${tl(mc)}<small>Müdür al, otomatik topla</small></button>`}</div></div>`;
+      <div class="two"><button class="btn" data-a="buy" data-i="${i}" data-n="${n}" ${c > g.S[1] ? 'disabled' : ''}>${tl(c)}<small>+${n} seviye</small></button>${g.man(i) ? `<button class="btn gold" disabled>${b.man}<small>Çalışıyor</small></button>` : `<button class="btn gold" data-a="hire" data-i="${i}" ${mc > g.S[1] ? 'disabled' : ''}>${tl(mc)}<small>Müdür al, otomatik topla</small></button>`}</div></div>${TR.mudur(i)}`;
   },
   res() { return `<div class="hd"><h2>🎓 Araştırma</h2>${X}</div>` + RES.map((r, j) => { const c = x.r_cost(j); return `<div class="row"><div class="ic">${r.icon}<span>${g.res(j)}/${x.r_max(j)}</span></div><div><b>${r.name}</b><small>${r.desc}</small></div><button class="btn" data-a="res" data-i="${j}" ${c < 0 || c > g.S[1] ? 'disabled' : ''}>${c < 0 ? 'Tamam' : tl(c)}<small>${c < 0 ? 'en üst seviye' : 'Geliştir'}</small></button></div>`; }).join(''); },
   mis() {
     const got = g.meta.day === today(), n = got ? g.meta.streak : g.meta.day === today(1) ? g.meta.streak % 7 + 1 : 1, k = g.meta.mission;
     return `<div class="hd"><h2>🎁 Ödüller</h2>${X}</div><div class="card"><h3>Günlük ödül</h3><p>Her gün gel, ödül büyüsün.</p><div class="days">${[1, 2, 3, 4, 5, 6, 7].map(d => `<span class="${d < n || (got && d === n) ? 'ok' : d === n ? 'now' : ''}">${d < n || (got && d === n) ? '✓' : d + '. gün'}</span>`).join('')}</div><button class="btn wide gold" data-a="daily" ${got ? 'disabled' : ''}>${got ? 'Yarın yine gel' : 'Al: ' + tl(dailyReward(n))}</button></div>` + rkCard()
-      + MISSIONS.slice(k, k + 4).map((m, q) => `<div class="row"><div class="ic">${q ? '🔒' : '🎯'}</div><div><b>${m.t}</b><small>${fmt(Math.min(m.now(g), m.goal))} / ${fmt(m.goal)}</small><div class="ms"><u style="width:${Math.min(1, m.now(g) / m.goal) * 100}%"></u></div></div><button class="btn" data-a="mission" ${q || m.now(g) < m.goal ? 'disabled' : ''}>${tl(reward(m.r))}<small>Ödülü al</small></button></div>`).join('') + (k >= MISSIONS.length ? '<div class="card"><h3>Bütün görevler bitti</h3><p>Sen artık gerçek bir patronsun.</p></div>' : '');
+      + MISSIONS.slice(k, k + 4).map((m, q) => `<div class="row"><div class="ic">${q ? '🔒' : '🎯'}</div><div><b>${m.t}</b><small>${fmt(Math.min(m.now(g), m.goal))} / ${fmt(m.goal)}</small><div class="ms"><u style="width:${Math.min(1, m.now(g) / m.goal) * 100}%"></u></div></div><button class="btn" data-a="mission" ${q || m.now(g) < m.goal ? 'disabled' : ''}>${tl(reward(m.r))}<small>Ödülü al</small></button></div>`).join('') + TR.rozetler();
   },
   cami() {
     const v = vakitler(il()), n = simdi().dk, s = v ? v.findIndex(t => t > n) : -1, k = v ? (s < 0 ? 0 : s) : -1, kal = k < 0 ? 0 : (v[k] - n + 1440) % 1440;
@@ -134,8 +136,8 @@ const V = {
     const s = x.star_gain(), seg = (a, k, o) => `<div class="mode">${o.map(([v, t]) => `<button data-a="${a}" data-m="${v}" class="${String(k) === String(v) ? 'on' : ''}">${t}</button>`).join('')}</div>`;
     return `<div class="hd"><h2>🌍 Şehrim</h2>${X}</div><div class="card"><div class="stats" style="margin-top:0"><div><small>Toplam seviye</small><b>${g.totalLv()}</b></div><div><small>Bu şehirde</small><b>${tl(g.S[2])}</b></div><div><small>Yıldız</small><b>⭐ ${fmt(g.S[6])}</b></div></div>
       <h3>Yeni şehre yatırım yap</h3><p>${s ? `Şehri devret, ${fmt(s)} yıldız kazan. İşletmeler, müdürler ve araştırmalar sıfırlanır; her yıldız geliri kalıcı olarak %5 artırır.` : `Bu şehirde ${tl(1e11)} kazanınca açılır. Her yıldız geliri kalıcı olarak %5 artırır.`}</p><button class="btn wide gold" data-a="prestige" ${s ? '' : 'disabled'}>${s ? `Devret: +${fmt(s)} ⭐` : 'Henüz hazır değil'}</button></div>
-      <div class="card"><h3>🕌 Cami ve ezan</h3><p>Beş vakit ezanı kendi makamında dinle, şehrinin vakitlerini gör.</p><button class="btn wide" data-a="cami">Camiye git</button></div>
-      <div class="card"><h3>Şehir teması</h3><div class="tema">${[['yaz', '🌳', 'Yaz'], ['bahar', '🌸', 'Bahar'], ['sonbahar', '🍁', 'Sonbahar'], ['kis', '❄️', 'Kış'], ['neon', '🌃', 'Neon']].map(([k, e, t]) => `<button data-a="tema" data-m="${k}" class="${(g.meta.tema || 'yaz') === k ? 'on' : ''}"><i>${e}</i>${t}</button>`).join('')}</div></div>
+      ${TR.sehir()}<div class="card"><h3>🕌 Cami ve ezan</h3><p>Beş vakit ezanı kendi makamında dinle, şehrinin vakitlerini gör.</p><button class="btn wide" data-a="cami">Camiye git</button></div>
+      <div class="card"><h3>Şehir teması</h3><div class="tema">${[['oto', '🔄', 'Mevsimler'], ['yaz', '🌳', 'Yaz'], ['bahar', '🌸', 'Bahar'], ['sonbahar', '🍁', 'Sonbahar'], ['kis', '❄️', 'Kış'], ['neon', '🌃', 'Neon']].map(([k, e, t]) => `<button data-a="tema" data-m="${k}" class="${(g.meta.tema || 'oto') === k ? 'on' : ''}"><i>${e}</i>${t}</button>`).join('')}</div></div>
       <div class="card"><h3>Kaydını yedekle</h3><p>Oyun yalnızca bu cihazda saklanır. Telefon değiştirmeden ya da tarayıcıyı temizlemeden önce yedek al.</p><div class="two"><button class="btn" data-a="yedek">Yedek al</button><button class="btn dark" data-a="yukle">Yedeği yükle</button></div></div>
       <div class="card"><div class="opt"><span>Gökyüzü</span>${seg('sky', g.meta.sky, [['auto', 'Otomatik'], ['gunduz', 'Gündüz'], ['gece', 'Gece']])}</div><div class="opt" style="flex-wrap:wrap"><span>Görüntü</span>${seg('gfx', g.meta.gfx || 'auto', [['uhigh', 'Ultra High'], ['ultra', 'Ultra HD'], ['auto', 'Otomatik'], ['dusuk', 'Hafif']])}</div><div class="opt"><span>Ses</span>${seg('sound', g.meta.sound, [['true', 'Açık'], ['false', 'Kapalı']])}</div><div class="opt"><span>Kamera</span><button class="btn dark" data-a="over">Şehri göster</button></div><div class="opt"><span>Oyunu baştan başlat</span><button class="btn dark" data-a="wipe">Sıfırla</button></div></div>`;
   },
@@ -148,13 +150,14 @@ function draw(force) {
 let held = false; addEventListener('pointerdown', () => { held = true; unlock(); }, true); for (const n of ['pointerup', 'pointercancel']) addEventListener(n, () => setTimeout(() => { held = false; }, 60), true);
 
 const ACT = {
+  ...TR.ACT,
   close: () => open(null), go: d => pick(+d.i), buy: d => buy(+d.i, +d.n), hire: d => hire(+d.i), mission, daily,
   mode: d => { mode = isNaN(d.m) ? d.m : +d.m; draw(true); },
   res: d => { if (x.research(+d.i)) { play('star'); syncCity(true); g.save(); } else play('no'); draw(true); },
   sky: d => { g.meta.sky = d.m; if (world) world.mode = d.m; g.save(); draw(true); }, sound: d => { g.meta.sound = d.m === 'true'; setSound(g.meta.sound && ezI < 0); g.save(); draw(true); play('tap'); },
   gfx: d => { g.meta.gfx = d.m; world?.setQuality(d.m); g.save(); draw(true); },
   cine: () => { if (!world) return; const on = !world.cine; world.cinema(on); document.body.classList.toggle('cine', on); if (on) { open(null); toast('Çıkmak için ekrana dokun'); } },
-  cami: () => pick(LOT_CAMI), ezan: d => ezanOku(+d.i), ezanAc: d => { g.meta.ezan = d.m === 'true'; g.save(); draw(true); }, rival: rkStart, tema: d => { g.meta.tema = d.m; world?.setTheme(d.m); play('tap'); g.save(); draw(true); },
+  cami: () => pick(LOT_CAMI), ezan: d => ezanOku(+d.i), ezanAc: d => { g.meta.ezan = d.m === 'true'; g.save(); draw(true); }, rival: rkStart, tema: d => { g.meta.tema = d.m; world?.setTheme(d.m); TR.mevsim(); play('tap'); g.save(); draw(true); },
   yedek: () => {
     g.save(); const k = kodYap(g);
     modal(`<div class="e">💾</div><h2>Yedek hazır</h2><p>Kodu notlarına yapıştır ya da dosya olarak sakla.</p><textarea id="kod" readonly rows="4">${k}</textarea>`, [
@@ -167,7 +170,7 @@ const ACT = {
     $('kodF').onchange = async e => { const f = e.target.files[0]; if (f) $('kod').value = (await f.text()).trim(); };
   },
   over: () => { world?.overview(); open(null); },
-  prestige: () => modal(`<div class="e">🌍</div><h2>Şehri devrediyorsun</h2><p>İşletmeler, müdürler ve araştırmalar sıfırlanır. ${fmt(x.star_gain())} yıldız kalıcı olarak senin olur.</p>`, [['Devret', () => { if (x.prestige()) { if (g.meta.rk) g.meta.rk.on = false; play('star'); for (const t of world?.towers || []) t.g.visible = false; syncCity(true); g.save(); open(null); world?.overview(); toast('Yeni şehrine hoş geldin, patron!', true); } }, 'gold'], ['Vazgeç', null, 'dark']]),
+  prestige: () => modal(`<div class="e">🌍</div><h2>Şehri devrediyorsun</h2><p>İşletmeler, müdürler ve araştırmalar sıfırlanır. ${fmt(x.star_gain())} yıldız kalıcı olarak senin olur.</p>`, [['Devret', () => { if (x.prestige()) { if (g.meta.rk) g.meta.rk.on = false; play('star'); for (const t of world?.towers || []) t.g.visible = false; syncCity(true); g.save(); open(null); world?.overview(); toast(`${TR.yeniIl()} seni bekliyor, patron!`, true); } }, 'gold'], ['Vazgeç', null, 'dark']]),
   wipe: () => modal('<div class="e">⚠️</div><h2>Bütün ilerleme silinsin mi?</h2><p>Para, işletmeler ve yıldızlar geri gelmez.</p>', [['Vazgeç', null], ['Sil ve baştan başla', () => { g.wipe(); g.save(); location.reload(); }, 'dark']]),
 };
 $('sheet').addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b && !b.disabled) ACT[b.dataset.a](b.dataset); });
@@ -206,7 +209,7 @@ function hud() {
 // ---------- başlat ----------
 let prev = 0, slow = 0, saveT = 0, gone = 0;
 function frame(t) {
-  requestAnimationFrame(frame); const dt = Math.min(.25, (t - prev) / 1000 || 0); prev = t; x.tick(dt); evTick(dt); rkTick(dt); ezanTick(dt); slow += dt; saveT += dt; const s = slow > .15;
+  requestAnimationFrame(frame); const dt = Math.min(.25, (t - prev) / 1000 || 0); prev = t; x.tick(dt); evTick(dt); rkTick(dt); ezanTick(dt); TR.tick(dt); slow += dt; saveT += dt; const s = slow > .15;
   if (world) { giftAt -= dt; if (giftAt < 0 && g.totalLv() > 3) { world.startBalloon(); giftAt = 170; } world.update(dt); drawTags(s); }
   if (s) { slow = 0; hud(); if (!held && $('modal').hidden) draw(); }
   if (saveT > 5) { saveT = 0; g.save(); }
@@ -217,9 +220,9 @@ addEventListener('pagehide', () => g?.save());
 
 (async () => {
   try { g = await loadEngine(); x = g.x; } catch (e) { console.error(e); $('loadT').textContent = 'Oyun motoru yüklenemedi. Bağlantını kontrol edip sayfayı yenile.'; return; }
-  setSound(g.meta.sound);
+  setSound(g.meta.sound); TR.basla();
   try {
-    const { World } = await import('./world.js?v=30'); const w = new World($('view'), LOTS, k => { $('loadB').style.width = k * 100 + '%'; }); await w.load(); world = w; w.mode = g.meta.sky; w.setTheme(g.meta.tema); w.handlers.thunder = () => play('thunder');
+    const { World } = await import('./world.js?v=31'); const w = new World($('view'), LOTS, k => { $('loadB').style.width = k * 100 + '%'; }); await w.load(); world = w; w.mode = g.meta.sky; w.setTheme(g.meta.tema); w.handlers.thunder = () => play('thunder');
     w.handlers.lot = pick; w.handlers.balloon = gift; w.handlers.empty = () => open(null); w.handlers.cine = () => ACT.cine(); w.handlers.uhFail = () => { g.meta.gfx = 'ultra'; g.save(); toast('Ultra High bu cihaza ağır geldi; Ultra HD ile devam.'); };
     if (!g.meta.uh) { g.meta.uh = 1; if (g.meta.gfx === 'ultra') g.meta.gfx = 'uhigh'; setTimeout(() => toast(g.meta.gfx === 'uhigh' ? 'Yeni: Ultra High görüntü açıldı' : 'Yeni: Ultra High görüntü. Şehir menüsünden açabilirsin.', true), 1500); } // en üst ayarı seçmiş olan yeni en üst ayara geçer
     if (g.meta.gfx) w.setQuality(g.meta.gfx); syncCity(false); w.update(.016);
