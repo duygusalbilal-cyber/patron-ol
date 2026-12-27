@@ -14,7 +14,7 @@ export async function loadEngine() {
     valid: d => !!d && Array.isArray(d.s) && d.s.length === n && d.s.every(Number.isFinite) && d.s[0] === S[0],
     restore(d) { g.save = () => {}; localStorage.setItem(KEY, JSON.stringify({ s: d.s, t: Date.now(), meta: d.meta || {} })); location.reload(); },
     save() { try { localStorage.setItem(KEY, JSON.stringify({ s: [...S], t: Date.now(), meta: g.meta })); } catch {} },
-    wipe() { try { localStorage.removeItem(KEY); localStorage.removeItem(OLD); } catch {} x.reset_all(); Object.assign(g.meta, { mission: 0, day: '', streak: 0 }); },
+    wipe() { try { localStorage.removeItem(KEY); localStorage.removeItem(OLD); } catch {} x.reset_all(); for(const k of Object.keys(g.meta))delete g.meta[k]; Object.assign(g.meta, { mission: 0, day: '', streak: 0, sound:true, sky:'auto', seen:0 }); },
   };
   try {
     const d = JSON.parse(localStorage.getItem(KEY) || 'null');

@@ -1,0 +1,39 @@
+import {lines} from './metin.js';
+let game, player, timer, turn={},last=0;
+export function stopVoice(){
+  clearTimeout(timer);
+  player?.pause();
+  document.getElementById('caption').hidden=true;
+}
+export function setupVoice(g){
+  game=g;
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)stopVoice()});
+  document.getElementById('fleet').addEventListener('close',()=>{
+    document.body.append(document.getElementById('caption'));
+  });
+}
+export function speak(event,preview=false){
+  if(!game||!game.meta.sound||game.meta.speech==='off'||document.hidden||document.body.classList.contains('ezanda'))return;
+  if(!preview&&player&&!player.paused&&!player.ended)return;
+  if(!preview&&performance.now()-last< (event==='work'||event==='cash'?10000:2100)&&last)return;
+  const pool=Object.keys(lines).filter(k=>k.replace(/\d/g,'')===event);
+  if(!pool.length)return;
+  const id=pool[(turn[event]??0)%pool.length];
+  turn[event]=(turn[event]??0)+1;
+  stopVoice();
+  last=performance.now();
+  const [actor,line]=lines[id],label=document.getElementById('caption');
+  const fleet=document.getElementById('fleet');
+  (fleet.open?fleet:document.body).append(label);
+  label.textContent=actor+'  ·  '+line;
+  label.hidden=false;
+  timer=setTimeout(()=>label.hidden=true,4400);
+  if(game.meta.speech==='text')return;
+  player=new Audio(window.localAudio?.[id]||'./assets/ses/'+id+'.mp3');
+  player.volume=.84;
+  player.play().catch(()=>{});
+}
+export function cast(){
+ return '<div class="card"><h3>Şehrin sesleri</h3><p>Karaktere dokunarak repliklerini sırayla dinle.</p><div class="cast">'+
+ [['build','Usta'],['open','Esnaf'],['work','Çalışan'],['no','İsyan'],['hire','Müdür'],['sail','Kaptan'],['win','Başarı'],['claim','Liman'],['cash','Kasa']].map(([id,name])=>'<button class="btn dark" data-a="listen" data-m="'+id+'">▷ '+name+'</button>').join('')+'</div></div>';
+}
