@@ -104,3 +104,10 @@ button:focus-visible{outline:3px solid #58b6ff;outline-offset:2px}
 #ezanP{aspect-ratio:16/9;min-height:200px;width:100%;border-radius:12px;overflow:hidden;background:#10242d;color:#fff;display:grid;place-items:center;text-align:center}#ezanP iframe{width:100%;height:100%;border:0;display:block}#ezanP p{padding:16px;font-size:15px}#ezanP a{color:var(--gold)}
 .row.sira{outline:2px solid #0f7a60;outline-offset:-2px}#il{font:inherit;font-weight:700;padding:8px 10px;border-radius:10px;border:1px solid var(--line);background:#fff;color:#222;font-size:16px}.not{color:var(--ink2);font-size:13px;text-align:center;padding:4px 10px 10px}
 @media(min-width:760px){#ezan{left:auto;right:16px;bottom:96px;width:400px;margin:0}}
+
+.ih section{padding:12px;margin:10px 0 16px;border:1px solid #809bb544;border-radius:14px;background:#599ccc0d}
+.ih section b{font-size:16px}
+.ih progress{width:100%;accent-color:#16ab88}
+.ih .btn+.btn{margin-top:8px}
+.ih [data-a=ihCancel]{background:#842f42;color:white}
+[data-a=ihale]{margin-bottom:10px;background:linear-gradient(110deg,#143662,#006b65);color:white}
