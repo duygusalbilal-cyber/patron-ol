@@ -1,0 +1,131 @@
+import {controls} from './surus.js';
+import {ambient} from './sound.js?v=35';
+import * as T from 'three';
+import {Crowd} from './vehicles.js?v=31';
+export function street(w,C,toast,speak){
+ const s=C.s,cam=w.camera,scene=w.scene,$=id=>document.getElementById(id),keys=new Set(),pad=$('pad');
+ const ctrl=controls(pad,keys);
+ const group=(p=scene)=>{const g=new T.Group();p.add(g);return g};
+ function box(p,c,x,y,z,a,b,d){
+  const m=new T.Mesh(new T.BoxGeometry(a,b,d),new T.MeshStandardMaterial({color:c}));m.position.set(x,y,z);p.add(m);return m;
+ }
+ const avatar=new Crowd(scene,2),hero=avatar.m;
+ hero.visible=false;
+ function car(k,color){
+  const o=group();
+  w.carMesh[k].forEach((m,i)=>o.add(new T.Mesh(m.geometry,i?m.material:new T.MeshStandardMaterial({color,metalness:.4,roughness:.24}))));
+  o.visible=false;return o
+ }
+ const headlight=new T.SpotLight(0xffefcd,0,14,.56,.52,1.2);
+ scene.add(headlight,headlight.target);
+ const shadow=new T.Mesh(new T.PlaneGeometry(1,1).rotateX(-Math.PI/2),new T.MeshBasicMaterial({transparent:true,map:w.radial,opacity:.69,color:0x0c1324,depthWrite:false}));
+ scene.add(shadow);shadow.visible=false;
+ const auto=[car('sedan',0xfb9731),car('suv',0x162535)];
+ for(const car of auto){
+  const rear=box(car,0x1e2737,0,.22,-.753,.28,.08,.022);
+  for(const side of [-1,1]){
+   const lamp=box(car,0xff1a0a,.25*side,.305,-.751,.19,.064,.038);
+   lamp.material.emissive.set(0xff1804);
+   const rim=box(car,0x494f5d,.266*side,.115,-.76,.13,.047,.035)
+  }
+ }
+ const teams=[0xffffff,0x164d84,0xe43832].map((color,i)=>{
+  const a=car(i===1?'sedan':'van',color);
+  a.light=box(a,0x2277ff,0,i===1?.58:.82,0,.5,.1,.14);
+  if(!i)for(const x of [-.42,.42]){box(a,0xde2222,x,.48,0,.03,.32,.09);box(a,0xde2222,x,.48,0,.03,.09,.32)}
+  return a
+ });
+ const room=group();room.visible=false;
+ box(room,0x85502d,0,0,0,6,.12,6);box(room,0x22383a,0,2,-3,6,4,.12);
+ box(room,0x422b21,0,.45,.25,2.8,.12,1);
+ for(const i of [-1,1]){box(room,0x26343a,i,.24,.25,.12,.45,.8);box(room,0x233742,i*2.8,1.4,2.8,.09,3,.09)}
+ box(room,0x162735,0,.74,.2,.76,.48,.08);box(room,0x45ccbb,0,.74,.15,.69,.4,.01);
+ box(room,0x1f344d,0,.39,-.59,.6,.68,.32);
+ const crane=group(),arm=group(crane);crane.visible=false;
+ box(crane,0xffa523,0,5,0,.3,10,.3);box(arm,0xffbb24,2,10,0,8,.28,.3);
+ box(arm,0x354152,5,8.7,0,.04,2.6,.04);box(arm,0xf68525,5,7.4,0,1,.5,.6);
+ const truck=car('van',0xffc628);
+ const flag=box(crane,0xd32b31,.66,10.75,0,1.32,.75,.05);
+ const lights=new T.InstancedMesh(new T.BoxGeometry(.17,.08,.04),new T.MeshBasicMaterial({color:0xff2418}),60);scene.add(lights);
+ const parasol=new T.InstancedMesh(new T.ConeGeometry(.32,.14,10),new T.MeshStandardMaterial(),32);scene.add(parasol);
+ const wet=new T.InstancedMesh(new T.CircleGeometry(1,18).rotateX(-Math.PI/2),new T.MeshStandardMaterial({color:0x92bfdb,transparent:true,depthWrite:false,metalness:.5,roughness:.08}),80);
+ scene.add(wet);wet.frustumCulled=parasol.frustumCulled=lights.frustumCulled=false;
+ const o=new T.Object3D(),pos=new T.Vector3();
+ for(let i=0;i<80;i++){o.position.set((i%5-2)*12.6+5.7,.038,Math.sin(i*39)*34);o.scale.set(.22+i%4*.06,1,.66+i%3*.2);o.updateMatrix();wet.setMatrixAt(i,o.matrix)}
+ for(let i=0;i<32;i++)parasol.setColorAt(i,new T.Color([0xde4855,0x438ebc,0xffcc32,0x21735c][i%4]));
+ let mode='',x=5.8,z=5,angle=Math.PI,v=0,phase=0,first=false,dest,buildEnd=0,crash=0,next=55,photoNext=false,chatter=0,snow=0;
+ const free=(a,b)=>Math.abs(a)<31.8&&Math.abs(b)<37.9&&(Math.abs(a-Math.round(a/12.6)*12.6)>4.9||Math.abs(b-Math.round(b/12.6)*12.6)<1.4);
+ function stop(){
+  mode='';keys.clear();document.body.classList.remove('explore','driving');pad.hidden=true;headlight.intensity=0;shadow.visible=hero.visible=room.visible=false;auto.forEach(a=>a.visible=false);w.resize();w.overview();
+ }
+ function start(k,i){
+  ctrl.reset();document.body.classList.toggle('driving',k==='drive');
+  mode=k==='nav'?'walk':k;v=0;first=false;x=6.3;z=5;angle=Math.PI;dest=null;
+  if(k==='nav'){const p=w.lotObj[i].group.position;dest={x:p.x,z:p.z+5.45,n:w.lots[i].name};if(s.items[6]){x=dest.x;z=dest.z}}
+  document.body.classList.add('explore');pad.hidden=false;
+  room.visible=k==='office';room.position.copy(w.lotObj[9].group.position);room.position.y+=w.lotObj[9].h+.3;
+  const attr=hero.geometry.attributes;
+  for(const [key,col] of [['iS',s.items[9]?0x222232:[0x098e97,0xbd452a,0x434392][s.color]],['iK',[0xe5ae83,0xad6c49,0x79482c][s.skin]],['iH',[0x211715,0x894726,0xcccccc][s.hair]]]){
+   new T.Color(col).toArray(attr[key].array);attr[key].needsUpdate=true
+  }
+  avatar.a.array[1]=0;hero.count=s.items[7]?2:1;
+  speak(k==='office'?'ofis':k==='drive'?'taksi':k==='boat'?'sail':'sokak');
+ }
+ function photo(){photoNext=true}
+ function key(k){if(k==='assist')return ctrl.switchMode(angle);if(k==='Escape')stop();else if(k==='KeyV')first=!first;else if(k==='photo')photo();else keys.add(k)}
+ addEventListener('keydown',e=>{if(mode&&!e.repeat)key(e.code)});
+ addEventListener('keyup',e=>keys.delete(e.code));addEventListener('blur',()=>keys.clear());
+ pad.onpointerdown=e=>{const b=e.target.closest('button');if(b){b.setPointerCapture(e.pointerId);key(b.dataset.k)}};
+ pad.onlostpointercapture=e=>keys.delete(e.target.dataset.k);
+ const held=(a,b)=>Number(keys.has(a)||keys.has(b));
+ const tmp=new T.Matrix4();
+ function update(dt){
+  const time=w.time,rain=w.weather.r;
+  snow=Math.min(.85,Math.max(0,snow+dt*(w.weather.s>.2?.035:-.06)));
+  wet.visible=rain+snow>.03;wet.material.opacity=Math.max(rain*.5,snow);wet.material.color.set(snow>.05?0xffffff:0x7ea3c5);
+  parasol.visible=rain>.1;
+  if(parasol.visible)for(let i=0;i<32;i++){w.crowd.m.getMatrixAt(i,tmp);tmp.elements[13]+=.74;parasol.setMatrixAt(i,tmp)}parasol.instanceMatrix.needsUpdate=true;
+  let j=0;
+  for(const a of w.cars)if(a.v<1.9||w.night>.5)for(const side of [-.26,.26]){
+   o.position.set(a.x-a.dx*a.L*.5+a.dz*side,.29,a.z-a.dz*a.L*.5-a.dx*side);o.rotation.y=Math.atan2(a.dx,a.dz);o.scale.setScalar(1);o.updateMatrix();lights.setMatrixAt(j++,o.matrix)
+  }
+  lights.count=j;lights.instanceMatrix.needsUpdate=true;
+  if(time>next){next=time+110;crash=time+18;speak('trafik');C.log('news','Kavşakta kaza. Ekipler sevk edildi.');toast('Kavşakta kaza • Yol kapalı')}
+  const a=w.cars[0];a.block=crash>time;
+  teams.forEach((t,i)=>{t.visible=a.block;if(t.visible){t.position.set(a.x-a.dx*(2+i*2+Math.max(0,crash-time-12)),.04,a.z-a.dz*(2+i*2+Math.max(0,crash-time-12)));t.rotation.y=Math.atan2(a.dx,a.dz);t.light.material.emissive.set(Math.sin(time*14)>0?0x225aff:0xff2222)}});
+  crane.visible=truck.visible=time<buildEnd;
+  if(crane.visible){arm.rotation.y=time*.43;flag.rotation.y=Math.sin(time*5)*.42;truck.position.set(crane.position.x,.03,crane.position.z+2+Math.sin(time)*2)}
+  ambient(mode,v,rain,a.block,Math.abs(x)>24||Math.abs(z)>30);
+  if(!mode)return;
+  if(time>chatter){chatter=time+18;speak(rain>.3||snow>.1?'yagis':mode==='office'?'cay':mode==='drive'?'taksi':'sokak')}
+  const drive=mode==='drive',drone=mode==='drone';
+  if(!drive)angle+=(held('KeyA','ArrowLeft')-held('KeyD','ArrowRight'))*dt*(drive?1.6:2.3);
+  const throttle=held('KeyW','ArrowUp')-held('KeyS','ArrowDown');
+  v+=(throttle*(drive?8:drone?18:2.1)-v)*Math.min(1,dt*(drive?3:9));
+  let dx=Math.sin(angle),dz=Math.cos(angle);if(drive){
+   [x,z,angle,v]=ctrl.move(dt,x,z,angle,v,held('KeyA','ArrowLeft')-held('KeyD','ArrowRight'),free)
+  }else{
+  if(drone||free(x+v*dx*dt,z))x+=v*dx*dt;
+  if(drone||free(x,z+v*dz*dt))z+=v*dz*dt;}
+  x=T.MathUtils.clamp(x,-80,80);z=T.MathUtils.clamp(z,-85,85);
+  dx=Math.sin(angle);dz=Math.cos(angle);phase+=Math.abs(v)*dt*10;
+  hero.visible=mode==='walk'&&!first;
+  for(let i=0;i<hero.count;i++){o.position.set(x-i*.55,.11,z+i*.55);o.rotation.y=angle;o.updateMatrix();avatar.set(i,o.matrix,phase)}avatar.done();
+  const car=auto[+!!s.items[12]];car.visible=drive&&!first;car.position.set(x,.04,z);car.rotation.y=angle;
+  shadow.visible=drive||hero.visible;shadow.position.set(x,.039,z);shadow.rotation.y=angle;shadow.scale.set(drive?1.5:.56,1,drive?2.8:.55);
+  headlight.position.set(x+dx*.77,.43,z+dz*.77);headlight.target.position.set(x+dx*5,0,z+dz*5);
+  headlight.intensity=drive?(w.night*23+rain*8):0;
+  cam.near=.035;cam.fov=drive?64+Math.abs(v)*.8:65;
+  const d=first?0:drone?9:drive?3:1.55;
+  cam.position.set(x-dx*d,drone?35:first?.75:drive?1.8:1.04,z-dz*d);
+  cam.lookAt(x+dx*3,drone?(first?23:4):first?.69:.37,z+dz*3);
+  if(mode==='jet'){const u=time*.1;cam.position.set(69*Math.cos(u),37,69*Math.sin(u));cam.lookAt(0,3,0)}
+  if(mode==='office'){const p=room.position;cam.position.set(p.x,p.y+1.12,p.z-1.9);cam.lookAt(p.x+Math.sin(angle)*2,p.y+.5,p.z+2)}
+  if(mode==='boat'){const p=w.boats[1].g.position;cam.position.set(p.x*1.16,mode==='jet'?50:7,p.z*1.16);cam.lookAt(p.x,0,p.z)}
+  cam.updateProjectionMatrix();cam.updateMatrixWorld();
+  $('route').textContent=dest?dest.n+' • '+Math.round(Math.hypot(x-dest.x,z-dest.z)*3)+' m • '+(Math.abs(x-dest.x)>1?(x>dest.x?'Batı':'Doğu'):Math.abs(z-dest.z)<1?'Vardın':z>dest.z?'Kuzey':'Güney'):drive?Math.round(Math.abs(v)*10)+' km/sa':s.name+(s.items[10]?' • Gün '+s.day:'');
+ }
+ w.afterView=update;
+ w.afterDraw=()=>{if(photoNext){photoNext=false;const link=document.createElement('a');link.download='Patron-'+Date.now()+'.jpg';link.href=w.canvas.toDataURL('image/jpeg',.94);link.click()}};
+ return {start,stop,photo,get active(){return !!mode},build(i){const p=w.lotObj[i].group.position;crane.position.set(p.x-4,.1,p.z-3);buildEnd=w.time+12;w.dust(i);speak('usta')}};
+}

@@ -5,9 +5,9 @@ import { Builder } from './build.js?v=31';
 import { makeBuilding, palm, home } from './buildings.js?v=31';
 import { makeShip, FLEET, makeCar, PAINT, Crowd } from './vehicles.js?v=31';
 import { mergeGeometries } from './vendor-utils.js?v=31';
-import { U, UH_FN, lampLit, loadTextures, detailMaterial, Forest, Grass, makeSky, makeSea, Clouds, Billows, Gulls, islands } from './nature.js?v=31';
+import { U, UH_FN, lampLit, loadTextures, detailMaterial, Forest, Grass, makeSky, makeSea, Clouds, Billows, Gulls, islands } from './nature.js?v=35';
 import { jet, Planes, Weather, TEMA } from './hava.js?v=31';
-import { AfetSahne } from './turkiye.js?v=31';
+import { AfetSahne } from './turkiye.js?v=35';
 
 // Gölge: 16 okuma yerine 4 okumalı yumuşak kenar (4096 haritada aynı görünür, ekran kartını çok rahatlatır)
 { const c = T.ShaderChunk, s = c.shadowmap_pars_fragment, a = s.indexOf('#elif defined( SHADOWMAP_TYPE_PCF_SOFT )', s.indexOf('float getShadow(')), z = s.indexOf('#elif defined( SHADOWMAP_TYPE_VSM )', a); if (a > 0 && z > a) c.shadowmap_pars_fragment = s.slice(0, a) + `#elif defined( SHADOWMAP_TYPE_PCF_SOFT )
@@ -242,9 +242,9 @@ export class World {
   #moveCars(dt) {
     const cs = this.cars;
     for (const a of cs) {
-      let lim = a.max;
+      let lim = a.block?0:a.max;
       for (const o of cs) { if (o === a) continue; const ex = o.x - a.x, ez = o.z - a.z; if (Math.abs(ex) > 4.5 || Math.abs(ez) > 4.5) continue; const f = ex * a.dx + ez * a.dz, l = Math.abs(ex * a.dz - ez * a.dx); const gap = f - (a.L + o.L) / 2; if (f > 0 && gap < 1.1 && l < .55 && o.dx * a.dx + o.dz * a.dz > .5) lim = Math.min(lim, gap < .35 ? 0 : o.v * .9); }
-      a.v += clamp(lim - a.v, -7 * dt, 2.5 * dt); a.s += a.v * dt; this.#loop(a.c, a.r, a.s, 5.62, 1.1, a);
+      if(a.block)lim=0; a.v += clamp(lim - a.v, -7 * dt, 2.5 * dt); a.s += a.v * dt; this.#loop(a.c, a.r, a.s, 5.62, 1.1, a);
     }
     cs.forEach((a, i) => {
       Q.setFromAxisAngle(UP, Math.atan2(a.dx, a.dz)); M.compose(V.set(a.x, .012, a.z), Q, S1.setScalar(1)); for (const m of this.carMesh[a.k]) m.setMatrixAt(a.i, M);
@@ -308,7 +308,7 @@ export class World {
   #uhDpr() { const m = devicePixelRatio || 1, a = (this.w || innerWidth) * (this.h || innerHeight); return Math.min(m < 2.5 ? m * 2 : m, 3, Math.max(m < 2.5 ? m : 1.5, Math.sqrt((m < 2.5 ? 8.8e6 : 3.8e6) / a))); }
   async #uhOpen() {
     if (!this.crowd) return; // sahne henüz kurulmadı; load() sonunda açılır
-    try { const { Ultra } = await import('./ultra.js?v=31'); if (this.quality !== 'uhigh') return; this.uh ??= new Ultra(this); this.uh.enable(); this.resize(); }
+    try { const { Ultra } = await import('./ultra.js?v=35'); if (this.quality !== 'uhigh') return; this.uh ??= new Ultra(this); this.uh.enable(); this.resize(); }
     catch (e) { console.warn('Ultra High açılamadı', e); this.uh?.disable(); this.uh = null; this.setQuality('ultra'); this.handlers.uhFail?.(); }
   }
   resize() { const w = this.canvas.clientWidth || innerWidth, h = this.canvas.clientHeight || innerHeight, uh = this.uh?.on, c = uh ? Math.min(devicePixelRatio || 1, 3) : this.dpr; this.w = w; this.h = h; this.renderer.setPixelRatio(c); this.renderer.setSize(w, h, false); if (uh) { this.dpr = Math.min(this.dpr, this.#uhDpr()); this.uh.size(w, h, c, this.dpr); } this.camera.aspect = w / h; this.camera.fov = w < h ? 30 : 24; this.camera.updateProjectionMatrix(); }
@@ -393,7 +393,7 @@ export class World {
     if (this.forestDirty) { this.forest.rebuild(); this.forestDirty = false; this.shadowDirty = true; }
     this.shT = (this.shT || 0) + dt; if (this.shadowDirty && this.shT > .16) { this.shT = 0; this.renderer.shadowMap.needsUpdate = true; this.shadowDirty = false; this.forest.cull(null); }
     else { this.fr ??= new T.Frustum(); this.fr.setFromProjectionMatrix(M.multiplyMatrices(this.camera.projectionMatrix, this.camera.matrixWorldInverse)); this.forest.cull(this.fr.planes); }
-    if (this.uh?.on) this.uh.render(dt); else this.renderer.render(this.scene, this.camera);
+    this.afterView?.(dt); if (this.uh?.on) this.uh.render(dt); else this.renderer.render(this.scene, this.camera);this.afterDraw?.();
     if (!this.adaptOff) this.#adapt(real);
     this.crowd.m.count = this.pBlob.count = Math.round(130 * Math.max(.35, this.lod) * (this.cam.dist > 105 ? .7 : 1));
   }

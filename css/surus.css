@@ -1,0 +1,20 @@
+#wheelUI,#assist,.driving #pad>button[data-k^=Key]:not([data-k=KeyV]){display:none}
+.driving #wheelUI{display:block}
+.driving #assist{display:inline-block}
+.driving #pad{width:100%;bottom:calc(10px + var(--sb));pointer-events:none}
+#pad button,#steer{pointer-events:auto;touch-action:none}
+#steer,#pedals{position:absolute;bottom:62px;display:flex;align-items:center;gap:7px}
+#steer{left:4vw;width:clamp(140px,41vw,210px);border:2px solid #ffffff77;border-radius:60px;background:#061728aa;justify-content:space-between;height:78px;color:white;padding:8px;touch-action:none}
+#steer i{border:4px solid #91b3bc;border-radius:50%;background:#193448;display:grid;place-items:center;width:58px;height:58px;font-size:33px;font-style:normal}
+#pedals{right:4vw;align-items:end}
+#pad #pedals button{font-size:13px;width:clamp(58px,16vw,81px);height:83px;padding:3px;border-radius:22px;background:linear-gradient(#d8654f,#9c3432);border:2px solid #fff8;box-shadow:0 4px 0 #12192888}
+#pad #pedals button+button{height:118px;background:linear-gradient(#27bc8f,#075e56);font-size:18px}
+#pad #pedals button:active{filter:brightness(1.4);translate:0 4px}
+.driving #route,#turnHint{position:fixed;top:calc(var(--st) + 14px);border-radius:20px;padding:9px 14px;background:#0c233de3;font-size:13px;color:white}
+.driving #pad{left:0;transform:none}
+.driving #route{left:4vw}#turnHint{right:4vw}
+#turnHint:empty{display:none}
+.driving #pad>button{padding:10px 13px}
+#phone .gridApps{grid-template-columns:repeat(4,1fr);gap:10px 0}
+@media(max-height:735px){#phone .gridApps i{height:40px;width:40px;font-size:22px}.panorama{padding:12px;margin:5px 0}}
+

@@ -1,4 +1,4 @@
-import {speak} from './replik.js';
+import {speak} from './replik.js?v=35';
 import { tl } from './data.js?v=31';
 
 const ports = [

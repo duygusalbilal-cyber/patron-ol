@@ -13,3 +13,22 @@ const FX = {
   no() { note(190, 0, .14, 'sawtooth', .05, 130); },
 };
 export const play = k => { if (on && ac && ac.state === 'running') try { FX[k](); } catch {} };
+
+let bed;
+export function ambient(mode,speed,rain,siren,coast){
+ if(!ac||ac.state!=='running')return;
+ if(!bed){
+  const gain=ac.createGain(),filter=ac.createBiquadFilter(),noise=ac.createBufferSource(),motor=ac.createOscillator(),engine=ac.createGain();
+  const buffer=ac.createBuffer(1,ac.sampleRate*3,ac.sampleRate),data=buffer.getChannelData(0);
+  for(let i=0;i<data.length;i++)data[i]=Math.random()*2-1;
+  noise.buffer=buffer;noise.loop=true;noise.connect(filter).connect(gain).connect(ac.destination);
+  motor.type='triangle';motor.connect(engine).connect(ac.destination);gain.gain.value=engine.gain.value=0;noise.start();motor.start();
+  bed={gain,engine,motor,filter}
+ }
+ const t=ac.currentTime,yes=on&&mode&&!document.hidden;
+ bed.filter.frequency.setTargetAtTime(rain>.2?3700:coast?660:310,t,.3);
+ bed.gain.gain.setTargetAtTime(yes?.032+rain*.04+(coast?.018*Math.sin(t):0):0,t,.15);
+ bed.motor.frequency.setTargetAtTime(siren?620+210*Math.sin(t*6):48+Math.abs(speed)*13,t,.07);
+ bed.engine.gain.setTargetAtTime(yes&&(mode==='drive'||siren)?.04:0,t,.08);
+}
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&bed){bed.gain.gain.cancelScheduledValues(0);bed.engine.gain.cancelScheduledValues(0);bed.engine.gain.value=bed.gain.gain.value=0}});

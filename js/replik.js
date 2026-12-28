@@ -1,4 +1,6 @@
+import {sohbet} from './sohbet.js';
 import {lines} from './metin.js';
+Object.assign(lines,sohbet);
 let game, player, timer, turn={},last=0;
 export function stopVoice(){
   clearTimeout(timer);
@@ -24,7 +26,7 @@ export function speak(event,preview=false){
   last=performance.now();
   const [actor,line]=lines[id],label=document.getElementById('caption');
   const fleet=document.getElementById('fleet');
-  (fleet.open?fleet:document.body).append(label);
+  (document.getElementById('phone').open?document.getElementById('phone'):fleet.open?fleet:document.body).append(label);
   label.textContent=actor+'  ·  '+line;
   label.hidden=false;
   timer=setTimeout(()=>label.hidden=true,4400);

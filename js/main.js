@@ -1,12 +1,14 @@
 // Oyun akışı: motor (C++) ↔ şehir (three.js) ↔ arayüz
-import {cast,setupVoice,speak,stopVoice} from './replik.js';
-import { deniz, icon } from './deniz.js';
-import { loadEngine } from './engine.js?v=31';
+import {phone} from './telefon.js';
+let sim;
+import {cast,setupVoice,speak,stopVoice} from './replik.js?v=35';
+import { deniz, icon } from './deniz.js?v=35';
+import { loadEngine } from './engine.js?v=35';
 import { BIZ, LOTS, LOT_IS, LOT_UNI, LOT_CAMI, NB, ORDER, BASE, RES, MISSIONS, fmt, tl, dur, tierOf } from './data.js?v=31';
 import { RAKIP, yaris, olaySec, kodYap, kodOku } from './olay.js?v=31';
 import { EZAN, IL, simdi, vakitler, ilDegisti, oku, sustur } from './ezan.js?v=31';
-import { play, unlock, setSound } from './sound.js?v=31';
-import { kur } from './turkiye.js?v=31';
+import { play, unlock, setSound } from './sound.js?v=35';
+import { kur } from './turkiye.js?v=35';
 
 const $ = id => document.getElementById(id), el = (h) => { const t = document.createElement('template'); t.innerHTML = h.trim(); return t.content.firstChild; };
 const today = (d = 0) => new Date(Date.now() - d * 864e5).toLocaleDateString('en-CA');
@@ -38,7 +40,7 @@ function syncCity(anim = false) {
 // ---------- eylemler ----------
 function collect(i) { const v = x.collect(i); if (!v) return; speak('cash'); play('coin'); if (world) { const p = world.lotScreen(i); fly(p.x, p.y, '+' + tl(v)); world.burst(i, 9); } }
 function buy(i, n) {
-  const first = !g.lv(i), a = g.lv(i), m = x.next_milestone(a); const c0 = x.biz_cost(i, n); if (!x.buy(i, n)) { play('no'); return; } TR.geri(i, c0); speak(first?'open':'build');
+  const first = !g.lv(i), a = g.lv(i), m = x.next_milestone(a); const c0 = x.biz_cost(i, n); if (!x.buy(i, n)) { play('no'); return; } TR.geri(i, c0); if(first||tierOf(a)!==tierOf(g.lv(i)))sim?.walk?.build(i); speak(first?'open':'build');
   play('buy'); if (first) toast(`${BIZ[i].name} açıldı!`, true); else if (g.lv(i) >= m && tierOf(a) === tierOf(g.lv(i))) { toast(`${BIZ[i].name} ${m}. seviye: gelir ×2`, true); play('star'); }
   world?.burst(i, 5); syncCity(true); draw(true); g.save();
 }
@@ -81,7 +83,7 @@ function evShow(q) { evNow = q; evLeft = 40; $('olay').innerHTML = `<i>${q.e}</i
 function evOpen() { const q = evNow; if (!q) return; evNow = null; $('olay').hidden = true; modal(`<div class="e">${q.e}</div><h2>${q.t}</h2><p>${q.p}</p>`, q.o.map(([t, f, c]) => [t, () => { f && f(); draw(true); g.save(); }, c])); }
 function evTick(dt) {
   if (evWas && !(g.S[13] > 0)) { evWas = false; const f = evEnd; evEnd = null; f && f(); }
-  if ($('fleet').open||!$('modal').hidden) return;
+  if ($('phone').open||sim?.walk?.active||$('fleet').open||!$('modal').hidden) return;
   if (evNow) { evLeft -= dt; $('olay').querySelector('u').style.transform = `scaleX(${Math.max(0, evLeft / 40)})`; if (evLeft <= 0) { const q = evNow; evNow = null; $('olay').hidden = true; if (q.d !== undefined) q.o[q.d][1](); } return; }
   if (g.S[13] > 0 || g.totalLv() < 8 || world?.cine || !$('modal').hidden) return;
   evAt -= dt; if (evAt <= 0) { evAt = 110 + Math.random() * 90; evShow(TR.olay() || olaySec(evApi)); }
@@ -259,7 +261,7 @@ function hud() {
 // ---------- başlat ----------
 let prev = 0, slow = 0, saveT = 0, gone = 0;
 function frame(t) {
-  requestAnimationFrame(frame); const dt = Math.min(.25, (t - prev) / 1000 || 0); prev = t; x.tick(dt); evTick(dt); rkTick(dt); ezanTick(dt); TR.tick(dt); slow += dt; saveT += dt; const s = slow > .15;
+  requestAnimationFrame(frame); const dt = Math.min(.25, (t - prev) / 1000 || 0); prev = t; x.tick(dt); evTick(dt); rkTick(dt); ezanTick(dt); TR.tick(dt);sim?.tick(dt); slow += dt; saveT += dt; const s = slow > .15;
   if (world) { giftAt -= dt; if (giftAt < 0 && g.totalLv() > 3) { world.startBalloon(); giftAt = 170; } world.update(dt); drawTags(s); }
   if (s) { slow = 0; hud(); if (!held && $('modal').hidden) draw(); }
   if (saveT > 5) { saveT = 0; g.save(); }
@@ -276,19 +278,19 @@ addEventListener('pagehide', () => g?.save());
   $('cashout').onclick=allIncome;
   fleetTick=deniz(g,base,play,toast);
   addEventListener('keydown',e=>{
-    if(e.repeat||e.ctrlKey||e.metaKey||e.altKey||!$('modal').hidden||$('fleet').open||world?.cine||e.target.closest('select,input,textarea'))return;
+    if(e.repeat||e.ctrlKey||e.metaKey||e.altKey||!$('modal').hidden||$('phone').open||sim?.walk?.active||$('fleet').open||world?.cine||e.target.closest('select,input,textarea'))return;
     if(e.code==='Escape')open(null);
     if(e.code==='KeyT')allIncome();
     if(e.code==='KeyR')$('harbor').click();
     if(e.code==='Space'&&(!e.target.closest('button')||e.target===document.activeElement&&!e.target.matches(':focus-visible'))){e.preventDefault();work()}
   });
   try {
-    const { World } = await import('./world.js?v=31'); const w = new World($('view'), LOTS, k => { $('loadB').style.width = k * 100 + '%'; }); await w.load(); world = w; w.mode = g.meta.sky; w.setTheme(g.meta.tema); w.handlers.thunder = () => play('thunder');
+    const { World } = await import('./world.js?v=35'); const w = new World($('view'), LOTS, k => { $('loadB').style.width = k * 100 + '%'; }); await w.load(); world = w; w.mode = g.meta.sky; w.setTheme(g.meta.tema); w.handlers.thunder = () => play('thunder');
     w.handlers.lot = pick; w.handlers.balloon = gift; w.handlers.empty = () => open(null); w.handlers.cine = () => ACT.cine(); w.handlers.uhFail = () => { g.meta.gfx = 'ultra'; g.save(); toast('Ultra High bu cihaza ağır geldi; Ultra HD ile devam.'); };
     if (!g.meta.uh) { g.meta.uh = 1; if (g.meta.gfx === 'ultra') g.meta.gfx = 'uhigh'; } // en üst ayarı seçmiş olan yeni en üst ayara geçer
     if (g.meta.gfx) w.setQuality(g.meta.gfx); syncCity(false); w.update(.016);
   } catch (e) { console.error(e); world = null; $('tags').hidden = true; toast('3B şehir bu cihazda açılamadı; oyunu listeden oynayabilirsin.'); }
-  evWas = g.S[13] > 0; window.__game = { g, world, syncCity, open, pick, evShow, evOpen, ezanOku, ezanKapat, evApi, olaySec, ACT }; // tarayıcı sınamaları için
+  sim=phone(g,world,toast,open,ACT);evWas = g.S[13] > 0; window.__game = { sim, g, world, syncCity, open, pick, evShow, evOpen, ezanOku, ezanKapat, evApi, olaySec, ACT }; // tarayıcı sınamaları için
   $('load').classList.add('off'); setTimeout(() => $('load').remove(), 600); requestAnimationFrame(frame); hud();
   if (!world) open('biz'); if (g.migrated) toast('Eski kaydın yeni oyuna taşındı', true); welcome(g.away);
 })();

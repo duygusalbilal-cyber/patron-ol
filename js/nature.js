@@ -4,7 +4,7 @@ import { mergeGeometries } from './vendor-utils.js?v=31';
 
 export const U = { // bütün malzemelerin paylaştığı değerler
   uDet: { value: null }, uTime: { value: 0 }, uNight: { value: 0 }, uSun: { value: new T.Vector3(-.42, .76, .49).normalize() },
-  uHor: { value: new T.Color(0xcfe6f2) }, uZen: { value: new T.Color(0x2f78c4) }, uGlow: { value: new T.Color(0xfff0d0) }, uCover: { value: .5 }, uCim: { value: new T.Vector3(1, 1, 1) }, uKar: { value: 0 }, uShip: { value: Array.from({ length: 7 }, () => new T.Vector4(0, 9999, 0, 1)) }, uShipL: { value: Array.from({ length: 7 }, () => new T.Vector3(1, 1, 0)) },
+  uHor: { value: new T.Color(0xcfe6f2) }, uZen: { value: new T.Color(0x2f78c4) }, uGlow: { value: new T.Color(0xfff0d0) }, uCover: { value: .5 }, uCim: { value: new T.Vector3(1, 1, 1) }, uRain:{value:0}, uKar: { value: 0 }, uShip: { value: Array.from({ length: 7 }, () => new T.Vector4(0, 9999, 0, 1)) }, uShipL: { value: Array.from({ length: 7 }, () => new T.Vector3(1, 1, 0)) },
   uDalga: { value: 0 }, uDynT: { value: null }, uDynM: { value: new T.Matrix4() }, uDynP: { value: new T.Vector4() }, uCity: { value: null }, uCityP: { value: new T.Vector3(6.3, 5.5, 0) }, // yalnızca Ultra High (ultra.js)
 };
 const M = new T.Matrix4(), Q = new T.Quaternion(), P = new T.Vector3(), S = new T.Vector3(), UP = new T.Vector3(0, 1, 0), C = new T.Color();
@@ -18,7 +18,7 @@ export async function loadTextures(onStep) {
 
 // Bulut gölgesi: şehir, ağaç, çim ve denizde aynı desen kayar
 export const CLOUD_FN = `
-  uniform highp sampler2DArray uDet; uniform float uTime, uNight, uKar; uniform vec3 uCim;
+  uniform highp sampler2DArray uDet; uniform float uTime, uNight, uKar, uRain; uniform vec3 uCim;
   float cloudShade(vec2 p){ vec2 q = p*.0062 + uTime*vec2(.0016,.0007); float c = texture(uDet, vec3(q, 8.)).b*.65 + texture(uDet, vec3(q*2.3+.37, 8.)).b*.35; return 1. - smoothstep(.54,.74,c)*.36*(1.-uNight); }`;
 const bind = sh => { for (const k in U) sh.uniforms[k] = U[k]; };
 /** Ultra High: hareketli nesnelerin gölgesi, şehir yansıması ve gerçekten aydınlatan sokak lambaları. Öbür ayarlarda derlenmez. */
@@ -85,10 +85,27 @@ export function detailMaterial(mat) {
           float st = texture(uDet, vec3(duv.x * .55, duv.y * .035, 0.)).b, gr = texture(uDet, vec3(duv * .09, 8.)).b; float lm = dot(diffuseColor.rgb, vec3(.3,.59,.11)); diffuseColor.rgb = mix(vec3(lm), diffuseColor.rgb, .8) * mix(vec3(1.), vec3(.86,.83,.78), smoothstep(.45,.62,st) * .55 + smoothstep(.55,.9,gr) * .4); }
         if (sf < .5 && an.y > .5) diffuseColor.rgb *= .8 + .3 * texture(uDet, vec3(vWP.xz * .13, 8.)).b;
         if (sf > .5 && sf < 1.5) diffuseColor.rgb *= .8 + .32 * texture(uDet, vec3(vWP.xz * .035, 8.)).b;
+        float roadFilm=0.;
+        if(sf>.5&&sf<1.5&&uRain>.005){
+          vec2 roadUV=vWP.xz;
+          float pits=texture(uDet,vec3(roadUV*.16,8.)).b*.68+texture(uDet,vec3(roadUV*.78,1.)).b*.32;
+          roadFilm=uRain*(.21+.79*smoothstep(.34,.58,pits));
+          diffuseColor.rgb*=1.-roadFilm*.51;
+        }
         if (uKar > .01 && vON.y > .45) { float kn = texture(uDet, vec3(vWP.xz * .06, 8.)).b * .6 + texture(uDet, vec3(vWP.zx * .31, 0.)).b * .4, ko = sf > .5 && sf < 1.5 ? .22 : sf > 1.5 && sf < 2.5 ? .5 : sf > 3.5 && sf < 4.5 ? .62 : sf > 6.5 ? .35 : 1.; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.84,.89,.95) * (.88 + det.b * .22), uKar * ko * smoothstep(.72 - ko * .52, .9 - ko * .5, kn)); }`)
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = sf > 2.5 && sf < 3.5 ? .95 : clamp(roughnessFactor * (det.a + .12), .2, 1.);')
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = sf > 2.5 && sf < 3.5 ? .95 : clamp(roughnessFactor * (det.a + .12), .2, 1.); roughnessFactor=mix(roughnessFactor,.085,roadFilm);')
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nvec2 dn = (det.rg * 2. - 1.) * str; normal = normalize(normal + mat3(viewMatrix) * (tT * dn.x + tB * dn.y) * .85);')
-      .replace('#include <opaque_fragment>', `outgoingLight *= cloudShade(vWP.xz);${LAMP}#include <opaque_fragment>`);
+      .replace('#include <opaque_fragment>', `if(roadFilm>.01){
+          vec3 eye=normalize(vWP-cameraPosition);
+          vec2 ripple=texture(uDet,vec3(vWP.xz*1.5+uTime*.09,1.)).rg-.5;
+          vec3 reflectionRay=reflect(eye,normalize(vec3(ripple.x*.095,1.,ripple.y*.095)));
+          vec3 reflection=mix(vec3(.52,.68,.85),vec3(.045,.07,.15),uNight);
+          #ifdef ULTRA
+           reflection=cityRefl(vWP,reflectionRay,1.8,reflection);
+          #endif
+          outgoingLight=mix(outgoingLight,reflection,roadFilm*(.08+.58*pow(1.-abs(eye.y),4.)));
+        }
+        outgoingLight *= cloudShade(vWP.xz);${LAMP}#include <opaque_fragment>`);
   };
   return mat;
 }
@@ -201,7 +218,7 @@ export class Grass {
       #ifdef ULTRA
         outgoingLight = outgoingLight*1.12 + diffuseColor.rgb*vec3(.12,.14,.07)*(1.-uNight*.9);
       #endif
-      outgoingLight *= cloudShade(vWP.xz);${LAMP}#include <opaque_fragment>`); };
+        outgoingLight *= cloudShade(vWP.xz);${LAMP}#include <opaque_fragment>`); };
     let s = 77; const r = () => (s = s * 16807 % 2147483647) / 2147483647, pts = []; for (const [x, z, w, d, ex, q] of areas) { const n = Math.round(w * d * q); for (let i = 0; i < n; i++) { const px = (r() - .5) * w, pz = (r() - .5) * d; if (!ex || !ex(px, pz)) pts.push([x + px, z + pz]); } } for (let i = pts.length - 1; i > 0; i--) { const j = r() * (i + 1) | 0;[pts[i], pts[j]] = [pts[j], pts[i]]; }
     this.total = pts.length; const im = this.mesh = new T.InstancedMesh(g, m, pts.length); im.frustumCulled = false; im.receiveShadow = true; im.renderOrder = 3; const c1 = new T.Color(0x55842b), c2 = new T.Color(0x8fa93f), fl = [0xffffff, 0xf7d84a, 0xe86a8a, 0xb58be8];
     pts.forEach(([x, z], i) => { const h = r(), f = i % 23 === 0; im.setMatrixAt(i, M.compose(P.set(x, .02, z), Q.setFromAxisAngle(UP, h * 6.3), S.set(f ? .9 : 1.1 + h * .5, .8 + r() * .8, f ? .9 : 1.1 + h * .5))); im.setColorAt(i, f ? C.set(fl[i / 23 % 4 | 0]) : C.copy(c1).lerp(c2, r() * .8)); }); scene.add(im);

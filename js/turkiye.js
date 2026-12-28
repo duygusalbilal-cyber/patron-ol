@@ -1,7 +1,7 @@
 // 81 il, mevsimler, afetler ve koruma, müdür yetenekleri, bitmeyen görevler, rozetler
 import * as T from 'three';
 import { MISSIONS, BIZ, tl } from './data.js?v=31';
-import { U } from './nature.js?v=31';
+import { U } from './nature.js?v=35';
 export const IL81 = 'Adana,Adıyaman,Afyonkarahisar,Ağrı,Amasya,Ankara,Antalya,Artvin,Aydın,Balıkesir,Bilecik,Bingöl,Bitlis,Bolu,Burdur,Bursa,Çanakkale,Çankırı,Çorum,Denizli,Diyarbakır,Edirne,Elazığ,Erzincan,Erzurum,Eskişehir,Gaziantep,Giresun,Gümüşhane,Hakkâri,Hatay,Isparta,Mersin,İstanbul,İzmir,Kars,Kastamonu,Kayseri,Kırklareli,Kırşehir,Kocaeli,Konya,Kütahya,Malatya,Manisa,Kahramanmaraş,Mardin,Muğla,Muş,Nevşehir,Niğde,Ordu,Rize,Sakarya,Samsun,Siirt,Sinop,Sivas,Tekirdağ,Tokat,Trabzon,Tunceli,Şanlıurfa,Uşak,Van,Yozgat,Zonguldak,Aksaray,Bayburt,Karaman,Kırıkkale,Batman,Şırnak,Bartın,Ardahan,Iğdır,Yalova,Karabük,Kilis,Osmaniye,Düzce'.split(',');
 const MEV = [['yaz', '☀️ Yaz geldi: hava sıcak, adalarda yangına dikkat'], ['sonbahar', '🍁 Sonbahar geldi: yağmurlar başladı'], ['kis', '❄️ Kış geldi: kar yağıyor'], ['bahar', '🌸 Bahar geldi']];
 const AF = { simsek: ['⚡', 'Şimşek fırtınası', 'Paratoner'], dalga: ['🌊', 'Dev dalgalar', 'Dalgakıran'], hortum: ['🌪️', 'Hortum', 'Hortum sığınağı'], kasirga: ['🌀', 'Kasırga', 'Sağlam çatı'], yangin: ['🔥', 'Ada yangını', 'Yangın uçağı filosu'] };

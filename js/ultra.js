@@ -1,7 +1,7 @@
 // Ultra High görüntü hattı. Yalnızca bu ayar seçilince indirilir; öbür ayarlar eskisi gibi doğrudan ekrana çizer.
 // Sahne ekrandan büyük, yüksek ışık aralıklı bir tampona çizilir; sonra köşe gölgesi, ışık parlaması, küçültme ve keskinleştirme uygulanır.
 import * as T from 'three';
-import { U } from './nature.js?v=31';
+import { U } from './nature.js?v=35';
 
 // ---------------- yumuşak güneş gölgesi ----------------
 // Gölge, onu düşüren nesneye yakınken keskin, uzaklaştıkça dağınıktır. Gölge türü PCF iken (yalnızca Ultra High) derlenir.
@@ -84,7 +84,13 @@ const RESOLVE = `uniform sampler2D tC, tA, tB; uniform vec2 uIn, uOut; uniform f
     else { ivec2 b = ivec2(floor(p - .5)), mx = ivec2(uIn) - 1; for (int j = -1; j <= 2; j++) for (int i = -1; i <= 2; i++) { ivec2 q = b + ivec2(i, j); vec2 d = (vec2(q) + .5 - p)/r; float k = exp(-dot(d, d)*2.7); vec3 c = max(texelFetch(tC, clamp(q, ivec2(0), mx), 0).rgb, vec3(0.)); a += c/(1. + max(c.r, max(c.g, c.b)))*k; w += k; } }
     a /= w; vec3 c = a/max(1. - max(a.r, max(a.g, a.b)), .002);
     float ao = texture(tA, vUv).r, l = dot(c, vec3(.2126,.7152,.0722)); ao = mix(1., ao, uAO*(1. - .38*smoothstep(.35, 1.3, l))); c *= max(vec3(ao), ((ao*vec3(.586,.484,.341) - vec3(1.516,1.276,.941))*ao + vec3(1.930,1.792,1.600))*ao); // açık renkli köşelerde ışık seker, gölge kirlenmez
-    c += texture(tB, vUv).rgb*uBloom; c = aces(c);
+    vec3 glow=texture(tB,vUv).rgb;
+    vec2 spread=vec2(14./uOut.x,0.);
+    vec3 halo=(texture(tB,vUv-spread).rgb+texture(tB,vUv+spread).rgb)*.5;
+    c+=glow*uBloom+halo*vec3(.045,.069,.11)*uNight;
+    c=aces(c);
+    vec3 shade=c*(1.-c);
+    c+=shade*mix(vec3(.045,.005,-.038),vec3(-.046,.014,.082),uNight);
     float g = dot(c, vec3(.2126,.7152,.0722)); c = mix(vec3(g), c, 1.07); c = mix(c, c*c*(3. - 2.*c), .16*(1. - uNight*.6)); c = clamp(c, 0., 1.);
     gl_FragColor = vec4(mix(c*12.92, 1.055*pow(c, vec3(.41666)) - .055, step(.0031308, c)), 1.);
   }`;

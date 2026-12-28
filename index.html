@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
-<title>Patron Ol • Deniz Ticareti</title>
+<title>Patron Ol • Türkiye İmparatorluğu</title>
 <meta name="description" content="Marketten holdinge: 3B şehrini kur, işletmelerini büyüt, patron ol.">
 <meta name="theme-color" content="#12283f">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -16,6 +16,8 @@
 <link rel="stylesheet" href="css/game.css?v=31">
 <script type="importmap">{"imports":{"three":"./vendor/three/three.module.min.js","three/addons/":"./vendor/three/addons/"}}</script>
 <link rel="stylesheet" href="css/deniz.css">
+<link rel="stylesheet" href="css/telefon.css">
+<link rel="stylesheet" href="css/surus.css">
 </head>
 <body>
 <canvas id="view" aria-label="3B şehir"></canvas>
@@ -32,7 +34,8 @@
 <button id="vakit" hidden></button>
 <div id="ezan" hidden><div class="eb"><span id="ezanT"></span><button id="ezanX" class="x" aria-label="Ezanı kapat">✕</button></div><div id="ezanP"></div></div>
 
-<div id="tools"><button id="harbor" aria-label="Deniz ticareti"><span>Seferler</span></button><button id="cashout" hidden><span></span></button></div>
+<dialog id="phone" aria-label="Patron telefonu"><header><button data-c="back">←</button><b id="ptitle"></b><span id="balance"></span><button data-c="exit">✕</button></header><div id="apps"></div><div id="notice" role="status"></div></dialog>
+<div id="pad" hidden><span id="route"></span><button data-k="KeyA">←</button><button data-k="KeyW">↑</button><button data-k="KeyS">↓</button><button data-k="KeyD">→</button><button data-k="KeyV">Göz</button><button data-k="photo">📷</button><button data-k="Escape">Çık</button></div><div id="tools"><button id="mobile">▣ Telefon</button><button id="harbor" aria-label="Deniz ticareti"><span>Seferler</span></button><button id="cashout" hidden><span></span></button></div>
 <dialog id="fleet" aria-label="Deniz ticareti"><div id="chart"></div></dialog>
 <nav id="bar">
   <button data-tab="biz"><i>🏢</i>İşletmeler<sup hidden></sup></button>
@@ -46,6 +49,6 @@
 <div id="caption" role="status" hidden></div><div id="toasts"></div>
 <div id="modal" hidden><div id="modalIn"></div></div>
 <div id="load"><h1>PATRON <span>OL</span></h1><p id="loadT">Şehir kuruluyor</p><em><u id="loadB"></u></em></div>
-<script type="module" src="js/main.js?v=32"></script>
+<script type="module" src="js/main.js?v=35"></script>
 </body>
 </html>
