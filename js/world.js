@@ -257,6 +257,7 @@ export class World {
   }
   visit(i) {
     const pos=this.sites[i].mesh.position;
+    this.siteView=true; this.anchor=pos;
     Object.assign(this.cam,{tx:pos.x,tz:pos.z,tdist:92,ttilt:0,vx:0,vz:0});
   }
   province(i) {
@@ -376,14 +377,21 @@ export class World {
     catch (e) { console.warn('Ultra High açılamadı', e); this.uh?.disable(); this.uh = null; this.setQuality('ultra'); this.handlers.uhFail?.(); }
   }
   resize() { const w = this.canvas.clientWidth || innerWidth, h = this.canvas.clientHeight || innerHeight, uh = this.uh?.on, c = uh ? Math.min(devicePixelRatio || 1, 3) : this.dpr; this.w = w; this.h = h; this.renderer.setPixelRatio(c); this.renderer.setSize(w, h, false); if (uh) { this.dpr = Math.min(this.dpr, this.#uhDpr()); this.uh.size(w, h, c, this.dpr); } this.camera.aspect = w / h; this.camera.fov = w < h ? 30 : 24; this.camera.updateProjectionMatrix(); }
-  focus(i, sheet = true) { this.cam.ttilt = 0; const o = this.lotObj[i], p = o.group.position, d = this.lots[i].sea ? 84 : clamp(38 + o.h * 1.5, 40, 72); this.cam.tdist = d; const off = sheet && this.w < this.h ? d * .15 : 0, a = this.cam.taz; this.cam.tx = p.x + Math.sin(a) * (off - o.h * .2); this.cam.tz = p.z + Math.cos(a) * (off - o.h * .2); this.cam.vx = this.cam.vz = 0; }
-  cinema(on) { this.cine = on; this.ct = 0; if (!on) { this.cam.ttilt = 0; this.cam.tdist = 92; } }
-  overview() { this.cam.ttilt = 0; this.cam.tdist = this.w < this.h ? 142 : 100; this.cam.tx = 0; this.cam.tz = 3; }
+  focus(i, sheet = true) { this.siteView=false; this.anchor=this.lots[i].sea?this.lotObj[i].group.position:null; this.cam.ttilt = 0; const o = this.lotObj[i], p = o.group.position, d = this.lots[i].sea ? 84 : clamp(38 + o.h * 1.5, 40, 72); this.cam.tdist = d; const off = sheet && this.w < this.h ? d * .15 : 0, a = this.cam.taz; this.cam.tx = p.x + Math.sin(a) * (off - o.h * .2); this.cam.tz = p.z + Math.cos(a) * (off - o.h * .2); this.cam.vx = this.cam.vz = 0; }
+  cinema(on) { this.overview(); this.cine = on; this.ct = 0; if (!on) { this.cam.ttilt = 0; this.cam.tdist = 92; } }
+  overview() {
+    this.anchor=null; this.siteView=false;
+    Object.assign(this.cam,{ttilt:0,tdist:this.w<this.h?142:100,tx:0,tz:3,vx:0,vz:0,taz:Math.PI/4});
+  }
   #camera(dt) {
     const c = this.cam; if (!this.drag) { c.tx += c.vx * dt; c.tz += c.vz * dt; const f = Math.exp(-4 * dt); c.vx *= f; c.vz *= f; }
-    c.tx = clamp(c.tx, -490, 490); c.tz = clamp(c.tz, -490, 490); c.tdist = clamp(c.tdist, 30, 430); c.taz = clamp(c.taz, .32, 1.25);
+    // A swipe stays inside the district. Only explicit visits move between districts.
+    const radius=this.anchor?9:24, ax=this.anchor?.x??0, az=this.anchor?.z??0;
+    c.tx=clamp(c.tx,ax-radius,ax+radius);
+    c.tz=clamp(c.tz,az-radius,az+radius);
+    c.tdist = clamp(c.tdist, 36, this.siteView?120:165); c.taz = clamp(c.taz, .32, 1.25);
     if (this.cine) { this.ct += dt; const s = this.ct; c.taz = .78 + Math.sin(s * .11) * .44; c.tdist = 62 + Math.sin(s * .17) * 14; c.tx = Math.sin(s * .07) * 12; c.tz = Math.cos(s * .09) * 14; c.ttilt = -.5 + Math.sin(s * .13) * .07; }
-    c.ttilt = clamp(c.ttilt, -.56, .5); c.tilt = lerp(c.tilt, c.ttilt, 1 - Math.exp(-(this.cine ? 1.6 : 8) * dt));
+    c.ttilt = clamp(c.ttilt, this.cine?-.56:-.15, .5); c.tilt = lerp(c.tilt, c.ttilt, 1 - Math.exp(-(this.cine ? 1.6 : 8) * dt));
     const k = 1 - Math.exp(-(this.cine ? 1.6 : 9) * dt); c.x = lerp(c.x, c.tx, k); c.z = lerp(c.z, c.tz, k); c.dist = lerp(c.dist, c.tdist, k); c.az = lerp(c.az, c.taz, k);
     const el = clamp(lerp(.52, .72, clamp((c.dist - 30) / 110, 0, 1)) + c.tilt, .1, 1.25), ch = Math.cos(el) * c.dist; this.camera.position.set(c.x + Math.sin(c.az) * ch, Math.sin(el) * c.dist, c.z + Math.cos(c.az) * ch); this.camera.lookAt(c.x, 1.5 + Math.max(0, -c.tilt) * c.dist * .2, c.z); this.camera.updateMatrixWorld();
     this.camera.near = Math.max(2, c.dist * (this.cine || c.tilt < -.1 ? .08 : .25)); this.camera.far = 3400; this.camera.updateProjectionMatrix(); this.scene.fog.near = c.dist + 70; this.scene.fog.far = c.dist + 1050;
@@ -395,7 +403,7 @@ export class World {
     el.addEventListener('pointerdown', e => { try { el.setPointerCapture(e.pointerId); } catch {} pt.set(e.pointerId, { x: e.offsetX, y: e.offsetY }); if (pt.size === 1) { moved = 0; start = e.timeStamp; this.cam.vx = this.cam.vz = 0; } else { moved = 99; g = two(); } this.drag = true; last = e.timeStamp; });
     el.addEventListener('pointermove', e => {
       const p = pt.get(e.pointerId); if (!p) return; const c = this.cam;
-      if (pt.size === 1) { this.#ground(p.x, p.y, A); this.#ground(e.offsetX, e.offsetY, B); const dx = A.x - B.x, dz = A.z - B.z; moved += Math.hypot(e.offsetX - p.x, e.offsetY - p.y); if (moved > 7) { c.tx += dx; c.tz += dz; c.x += dx * .6; c.z += dz * .6; const dt = Math.max(.008, (e.timeStamp - last) / 1000); c.vx = lerp(c.vx, clamp(dx / dt, -60, 60), .35); c.vz = lerp(c.vz, clamp(dz / dt, -60, 60), .35); } last = e.timeStamp; }
+      if (pt.size === 1) { this.#ground(p.x, p.y, A); this.#ground(e.offsetX, e.offsetY, B); const dx = A.x - B.x, dz = A.z - B.z; moved += Math.hypot(e.offsetX - p.x, e.offsetY - p.y); if (moved > 7) { c.tx += dx; c.tz += dz;  const dt = Math.max(.008, (e.timeStamp - last) / 1000); c.vx = lerp(c.vx, clamp(dx / dt, -60, 60), .35); c.vz = lerp(c.vz, clamp(dz / dt, -60, 60), .35); } last = e.timeStamp; }
       p.x = e.offsetX; p.y = e.offsetY;
       if (pt.size === 2 && g) { const n = two(); c.tdist *= g.d / Math.max(20, n.d); let da = n.a - g.a; if (da > Math.PI) da -= 2 * Math.PI; if (da < -Math.PI) da += 2 * Math.PI; c.taz += da; c.ttilt += (n.y - g.y) * .0045; g = n; }
     });
@@ -411,7 +419,7 @@ export class World {
     let best = -1, bd = 1e9; this.lotObj.forEach((o, i) => { const p = o.group.position; const L = this.lots[i]; for (const [r, h] of L.sea ? [[1, 1.5]] : [[4.9, 1], [3.6, o.h]]) { const rx = (L.hw || 1) * r, rz = (L.hd || 1) * r, e = L.sea ? 1 : .85; const hit = ray.ray.intersectBox(new T.Box3(new T.Vector3(p.x - rx, 0, p.z - rz), new T.Vector3(p.x + rx * e, h, p.z + rz * e)), V); if (hit) { const d = hit.distanceTo(this.camera.position); if (d < bd) { bd = d; best = i; } } } });
     best >= 0 ? this.handlers.lot(best) : this.handlers.empty();
   }
-  project(x, y, z) { V.set(x, y, z).project(this.camera); return { x: (V.x + 1) / 2 * this.w, y: (1 - V.y) / 2 * this.h }; }
+  project(x, y, z) { V.set(x, y, z).project(this.camera); return { clipped: V.z < -1 || V.z > 1, x: (V.x + 1) / 2 * this.w, y: (1 - V.y) / 2 * this.h }; }
   lotScreen(i) { const o = this.lotObj[i], p = o.group.position; return this.project(p.x, o.h + 1, p.z); }
 
   startBalloon() { if (this.balloon.visible) return; this.balloon.visible = true; this.bt = 0; }

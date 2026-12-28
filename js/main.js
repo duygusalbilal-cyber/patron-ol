@@ -233,6 +233,7 @@ function draw(force) {
 // Panel yenilenirken dokunuş kaybolmasın diye basılıyken çizim durur
 let held = false; addEventListener('pointerdown', () => { held = true; unlock(); }, true); for (const n of ['pointerup', 'pointercancel']) addEventListener(n, () => setTimeout(() => { held = false; }, 60), true);
 
+$('centerCity').onclick=()=>{open(null);world?.overview();};
 $('province').onclick=()=>{holdingPage=0;open('holding');};
 const ACT = {
   visit:d=>{
@@ -299,16 +300,29 @@ const tags = LOTS.map((l, i) => { const e = el('<div class="tag"><div><button cl
 const giftTag = el('<div class="tag" hidden><div><button class="gift">🎁 Dokun</button></div></div>'); $('tags').append(giftTag); giftTag.querySelector('button').onclick = gift;
 function drawTags(slow) {
   const far = world.cam.dist > 118;
-  LOTS.forEach((l, i) => {
-    const q = tags[i], p = world.lotScreen(i), off = p.x < -70 || p.x > world.w + 70 || p.y < 10 || p.y > world.h + 60; q.e.style.visibility = off ? 'hidden' : ''; if (off) return;
+  const occupied=[];
+  const priority=i=>i>=NB?1:g.pend(i)>0?4:g.lv(i)?3:x.biz_cost(i,1)<=g.S[1]?2:0;
+  const order=LOTS.map((_,i)=>i).sort((i,j)=>priority(j)-priority(i));
+  $('centerCity').hidden=!(world.anchor || Math.hypot(world.cam.tx,world.cam.tz)>10 || Math.abs(world.cam.ttilt)>.1 || world.cam.tdist<65);
+  order.forEach(i => {
+    const l=LOTS[i],q=tags[i],p=world.lotScreen(i);
+    const hide=world.siteView || p.clipped || p.x<12 || p.x>world.w-12 || p.y<70 || p.y>world.h-85;
+    q.e.style.visibility=hide?'hidden':'';
+    if(hide)return;
     q.e.style.transform = `translate(${p.x.toFixed(1)}px,${p.y.toFixed(1)}px)`;
     if (i < NB) { q.u.style.transform = `scaleX(${g.lv(i) ? Math.min(1, x.biz_cycle(i) < .6 && g.man(i) ? 1 : g.prog(i)) : 0})`; q.coin.hidden = !(g.pend(i) > 0); }
-    if (!slow) return;
+    if (slow || !q.last) {
     const v = i < NB ? g.lv(i) : 1, c = i < NB ? x.biz_cost(i, 1) : 0, can = i < NB && c <= g.S[1];
     q.e.classList.toggle('sale', !v); q.e.classList.toggle('can', !v && can); q.up.hidden = !(v && can && i < NB) || far;
     const t = i === LOT_CAMI ? '🕌 Cami' : i === LOT_UNI ? '🎓 Araştırma' : i === LOT_IS ? '💼 Çalış' : v ? (far ? `${v}` : `${l.name} ${v}`) : (far && !can ? '🔒' : `${l.icon} ${tl(c)}`); if (t !== q.last) q.t.textContent = q.last = t;
+    }
+    const half=(far && priority(i)===0 ? 25 : Math.max(30,q.last.length*4.7+15));
+    const top=p.y-(priority(i)===4?94:44);
+    if(p.x<half || p.x+half>world.w || occupied.some(r=>p.x+half>r.left && p.x-half<r.right && top<r.bottom && p.y>r.top)){
+      q.e.style.visibility='hidden';
+    }else occupied.push({left:p.x-half,right:p.x+half,top,bottom:p.y});
   });
-  const b = world.balloon; giftTag.hidden = !b?.visible; if (b?.visible) { const p = world.project(b.position.x, b.position.y + 9, b.position.z); giftTag.style.transform = `translate(${Math.max(60, Math.min(world.w - 60, p.x))}px,${Math.max(185, Math.min(world.h - 150, p.y))}px)`; }
+  const b = world.balloon; giftTag.hidden = world.siteView || !b?.visible; if (b?.visible) { const p = world.project(b.position.x, b.position.y + 9, b.position.z); giftTag.style.transform = `translate(${Math.max(60, Math.min(world.w - 60, p.x))}px,${Math.max(185, Math.min(world.h - 150, p.y))}px)`; }
 }
 let fleetTick;
 function totalPending(){
@@ -378,7 +392,7 @@ addEventListener('pagehide', () => g?.save());
     if(e.code==='Space'&&(!e.target.closest('button')||e.target===document.activeElement&&!e.target.matches(':focus-visible'))){e.preventDefault();work()}
   });
   try {
-    const { World } = await import('./world.js?v=35'); const w = new World($('view'), LOTS, k => { $('loadB').style.width = k * 100 + '%'; }); await w.load(); world = w; w.mode = g.meta.sky; w.setTheme(g.meta.tema); w.handlers.thunder = () => play('thunder');
+    const { World } = await import('./world.js?v=36'); const w = new World($('view'), LOTS, k => { $('loadB').style.width = k * 100 + '%'; }); await w.load(); world = w; w.mode = g.meta.sky; w.setTheme(g.meta.tema); w.handlers.thunder = () => play('thunder');
     w.handlers.lot = pick; w.handlers.balloon = gift; w.handlers.empty = () => open(null); w.handlers.cine = () => ACT.cine(); w.handlers.uhFail = () => { g.meta.gfx = 'ultra'; g.save(); toast('Ultra High bu cihaza ağır geldi; Ultra HD ile devam.'); };
     if (!g.meta.uh) { g.meta.uh = 1; if (g.meta.gfx === 'ultra') g.meta.gfx = 'uhigh'; } // en üst ayarı seçmiş olan yeni en üst ayara geçer
     if (g.meta.gfx) w.setQuality(g.meta.gfx); syncCity(false); w.update(.016);
