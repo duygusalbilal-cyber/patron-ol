@@ -1,0 +1,17 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {sirala} from './yatirim.mjs';
+const {instance:{exports:x}} = await WebAssembly.instantiate(readFileSync(new URL('../economy.wasm',import.meta.url)));
+x.reset_all();
+const S=new Float64Array(x.memory.buffer,x.state(),x.state_size());
+S[1]=1e9;
+S[16]=9;
+S[20]=4;
+const g={x,S,lv:i=>S[16+i*4]}, before=S.slice();
+const list=sirala(g,[0,1,2],()=>1);
+assert.deepEqual(S,before);
+assert.equal(list.length,2);
+assert.ok(list[0].time<=list[1].time);
+const rev=x.biz_rev(0);
+x.buy(0,1);
+assert.equal(list.find(t=>!t.i).gain,(x.biz_rev(0)-rev)/x.biz_cycle(0));

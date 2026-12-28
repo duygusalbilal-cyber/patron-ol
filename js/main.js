@@ -126,9 +126,21 @@ function open(t) { tab = t; if (t !== 'one') sel = -1; $('sheet').classList.togg
 function pick(i) { if (i === LOT_CAMI) { world?.focus(i); return open('cami'); } if (i === LOT_UNI) { world?.focus(i); return open('res'); } if (i === LOT_IS) { world?.focus(i, false); open(null); return work(); } if (g.pend(i) > 0) collect(i); sel = i; world?.focus(i); open('one'); }
 const X = '<button class="x" data-a="close" aria-label="Kapat">✕</button>';
 const modes = () => `<div class="mode">${[1, 10, 'hedef', 'max'].map(m => `<button data-a="mode" data-m="${m}" class="${m == mode ? 'on' : ''}">${m === 'hedef' ? 'Hedef' : m === 'max' ? 'Maks' : '×' + m}</button>`).join('')}</div>`;
+import { sirala } from './yatirim.mjs';
+function yatirim() {
+  const top = sirala(g, ORDER, buyN).slice(0, 3);
+  if (!top.length) return '';
+  return `<div class="card"><h3>En hızlı geri dönüş</h3>
+    <small>Mevcut çarpanlar ve kesintisiz tahsilat varsayımıyla, bütçendeki yükseltmeler</small>
+    ${top.map(({i,n,cost,gain,time}) => `<div class="row">
+      <b>${BIZ[i].icon}</b><div>${BIZ[i].name} · +${n}
+      <small>+${tl(gain)}/sn · ${dur(Math.ceil(time))} · ${g.man(i)?'otomatik':'elle'}</small></div>
+      <button class="btn" data-a="buy" data-i="${i}" data-n="${n}">${tl(cost)}</button>
+    </div>`).join('')}</div>`;
+}
 const V = {
   biz() {
-    let next = 0; return `<div class="hd"><h2>İşletmeler</h2>${modes()}${X}</div>` + ORDER.map(i => {
+    let next = 0; return `<div class="hd"><h2>İşletmeler</h2>${modes()}${X}</div>` + yatirim() + ORDER.map(i => {
       const b = BIZ[i];
       const v = g.lv(i), n = v ? buyN(i) : 1, c = x.biz_cost(i, n), m = x.next_milestone(v), p = v < 10 ? 0 : v < 25 ? 10 : v < 50 ? 25 : v < 100 ? 50 : m - 50; if (!v && next++ > 1) return '';
       return `<div class="row"><button class="ic" data-a="go" data-i="${i}" aria-label="${b.name} göster">${b.icon}${v ? `<span>${v}</span>` : ''}</button><div><b>${b.name}</b><small>${v ? `${tl(x.biz_rev(i) / x.biz_cycle(i))}/sn${g.man(i) ? '' : ', elle topla'}` : b.desc}</small>${v ? `<div class="ms"><u style="width:${(v - p) / (m - p) * 100}%"></u></div>` : ''}</div><div class="act"><button class="btn" data-a="buy" data-i="${i}" data-n="${n}" ${c > g.S[1] ? 'disabled' : ''}>${tl(c)}<small>${v ? '+' + n + ' seviye' : 'Satın al'}</small></button></div></div>`;
