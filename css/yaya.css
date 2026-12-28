@@ -1,0 +1,25 @@
+#foot,.walking #pad>button[data-k^=Key]:not([data-k=KeyV]){display:none}
+.walking #foot{display:block;position:fixed;inset:0;z-index:2;pointer-events:none;touch-action:none}
+.walking #pad{z-index:3;bottom:calc(8px + var(--sb));pointer-events:none}
+.walking #route{display:none}
+#foot button,#joy,#talk,#look{pointer-events:auto;touch-action:none}
+#look{position:absolute;inset:0}
+#joy,#pace{position:absolute;bottom:calc(66px + var(--sb))}
+#joy{left:5vw;width:clamp(118px,33vw,158px);aspect-ratio:1;border:2px solid #fff9;border-radius:50%;background:radial-gradient(#152e41b8,#10253985);display:grid;place-items:center;box-shadow:0 6px 28px #00172833}
+#joy:before{content:"▲";position:absolute;top:4%;color:white;font-size:13px}
+#joy i{width:42%;aspect-ratio:1;background:linear-gradient(155deg,#ffffffef,#7da2b9);border:2px solid white;border-radius:50%;box-shadow:0 3px 9px #0005}
+#pace{right:4vw;display:flex;align-items:flex-end;gap:7px}
+#foot button{color:white;border:1px solid #ffffff6b;background:#0d263bec;border-radius:18px;padding:12px 15px;box-shadow:0 3px 10px #07223b33}
+#foot #jump{width:82px;height:82px;border-radius:50%;background:linear-gradient(155deg,#ffda76,#ffae32);color:#392700;font-weight:900;padding:4px}
+#foot #run[aria-pressed=true],#foot #chat:not(:disabled){background:#086d60}
+#foot #chat{position:absolute;right:4vw;bottom:calc(162px + var(--sb))}
+#foot #chat:disabled{opacity:.68}
+#foot #who{position:absolute;transform:translate(-50%,-100%);font-size:12px;padding:5px 10px;color:#aeffe2}
+#talk{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(20px + var(--sb));width:min(94vw,470px);border:1px solid #fff4;background:linear-gradient(150deg,#183951f7,#071723fa);color:#fff;padding:16px;border-radius:22px;max-height:80dvh;overflow:auto;touch-action:pan-y}
+#talk header{display:flex;justify-content:space-between;align-items:center;color:#95f7da}
+#talk p{font-size:18px;line-height:1.3;margin:12px 0 16px}
+#talk div{display:grid;gap:6px}
+#foot #talk button{font-size:14px;padding:10px;text-align:left;background:#ffffff13}
+#foot #talk button[data-reply=tea]{color:#ffdc88}
+#foot.busy>:not(#talk),body:has(#foot.busy) :is(#caption,#pad){display:none}
+@media(max-height:510px){#joy,#pace{bottom:15px}#foot #chat{bottom:110px}#joy{width:106px}#talk{bottom:6px;max-height:96dvh}}

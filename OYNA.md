@@ -22,10 +22,16 @@ T tuşu gelirleri toplar. R tuşu seferleri açar. Esc pencereyi kapatır.
 
 Kayıtlar tarayıcıya ve oyun adresine bağlıdır. Eski oyundan geçmek veya dosyayı taşımak için önce Şehir menüsünden yedek al. Yedeği yeni sürümde yükle. Ezan vakitleri ve çevrimiçi oynatıcı internet gerektirir. 3B görüntü için WebGL 2 gerekir. Donanım zorlanırsa Şehir menüsünde Hafif görüntüyü seç.
 
-## Telefon ve şehir turu • V38
+## Telefon ve şehir turu • V39
 
 Telefon → Gezinti → Araç sür. Gazı sağ başparmağınla basılı tut, soldaki direksiyonun soluna veya sağına dokun. İlk uygun kavşakta dönersin. Yardım açık düğmesine basarak serbest dönüşe geçebilirsin. Freni basılı tutunca araç geri gider. Göz düğmesi kamera açısını değiştirir. Klavyede WASD, V ve Esc kullanılabilir.
 
 Telefon → Hava üzerinden mevsim, gün ışığı, Ultra High ve afetleri dene. Otomatik modda dört mevsim döner. Doğal oluşan bazı olayların onarım bedeli vardır. Elle tetiklenen gösterimler masrafsızdır. Yoğun grafik yükünde oyun çözünürlüğü düşürebilir.
 
 Telefon → Hikâye ile 10 bölümü sırayla oyna. Sektörler ve Ekip, telefondan yönetilen işletme grubuna aittir. Harita üzerinden yönetilen yerel holdingin hesabı ayrıdır. İkisi de aynı kasayı kullanır. Telefon grubunun maaşları, faturaları, vergi ve taksitleri her 90 oyun saniyesinde alınır. Şehir değiştirirken telefon grubun korunur. Fiyatlar ve karakter kararları oyun içinde simüle edilir.
+
+## Yürü ve konuş
+
+Telefon → Gezinti → Yürü ve konuş. Sol çubuğu sürükleyerek yürü, ekranın boş bir yerini kaydırarak yönünü değiştir. Koş düğmesi hızı değiştirir. Hareket ederken Zıpla düğmesini kullanabilirsin. Yakındaki kişinin adına veya Konuş düğmesine dokun. Çay ikramı kişi başına oyun gününde bir kez yapılabilir.
+
+Klavyede W ve S ilerletir, A ve D döndürür. Z ve X yana hareket eder. Shift koşar, boşluk zıplatır, E sohbeti açar. Esc önce sohbeti, sonra yürüyüşü kapatır.

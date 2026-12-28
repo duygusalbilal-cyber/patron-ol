@@ -2,9 +2,9 @@ import {events,seasons,climate} from './iklim.js';
 import {tl,LOTS} from './data.js?v=31';
 import {IL81} from './turkiye.js?v=35';
 import {company,industries,goods,exchange,chapters,rivals,names,traits} from './sirket.js';
-import {speak} from './replik.js?v=35';
+import {speak} from './replik.js?v=39';
 import {sohbet} from './sohbet.js';
-import {street} from './sokak.js';
+import {street} from './sokak.js?v=39';
 const apps={story:'🏆 Hikâye',sector:'🏗️ Sektörler',staff:'👥 Ekip',messages:'💬 Mesajlar',bank:'🏦 Banka',market:'📈 Borsa',merge:'🤝 Birleşme',estate:'🏡 Emlak',life:'⌚ Yaşam',profile:'👔 Karakter',map:'🗺️ Harita',camera:'📷 Kamera',feed:'❤️ Sosyal',news:'📰 Haberler',voice:'🎙️ Sesler',travel:'🚘 Gezinti',weather:'🌦️ Hava'};
 const $=x=>document.getElementById(x),esc=v=>String(v).replace(/[<>&"']/g,'');
 const B=(a,t,i=0,off=false)=>'<button data-c="'+a+'" data-i="'+i+'" '+(off?'disabled':'')+'>'+t+'</button>';
@@ -15,7 +15,7 @@ export function phone(g,w,toast,open,act){
  const h=$('phone'),panel=$('apps'),C=company(g,toast,speak),s=C.s;
  let page='home',timer;
  function tip(t){$('notice').textContent=t;clearTimeout(timer);timer=setTimeout(()=>$('notice').textContent='',3000)}
- const walk=w&&street(w,C,toast,speak),sky=w&&climate(w,g,C,toast);
+ const walk=w&&street(w,C,toast,speak,g),sky=w&&climate(w,g,C,toast);
  if(w){w.purchase=i=>{if(g.lv(i))g.x.add_money(Math.max(2,g.x.biz_rev(i)*.1))};const prev=w.afterView;w.afterView=dt=>{prev(dt);sky.tick(dt)}}
  const logs=k=>s[k].map((z,i)=>D('Gün '+z.d,esc(z.t),k!=='messages'?'':z.answered?'✓ '+esc(z.answered):B('yes','İlgileneceğim',i)+B('later','Sonra',i))).join('');
  const views={
@@ -36,7 +36,7 @@ export function phone(g,w,toast,open,act){
  life:()=>views.estate()+go('travel'),
  estate:()=>goods.map(([n,c,r],i)=>(page==='estate')===(i<4)?D(n,['','','','Değeri enflasyona bağlı','Denizde tur','Havadan tur','İşletmelere hızlı ulaşım','Sokakta eşlik eder','Yorgunluğu azaltır','Özel ceket','Gün sayacı','Altın telefon','SUV ile sürüş'][i]||'Kira '+tl(r)+'/gün',s.items[i]?(i<4?B('resell','Sat '+tl(C.estate(i)*.85),i):'✓ Sahipsin'):B('own','Satın al '+tl(C.estate(i)),i)):'').join(''),
  profile:()=>D('Karakter oluştur','Adın'+input('patronName',s.name)+'Markan'+input('brand',s.brand),B('save','Kaydet'))+['color','skin','hair'].map((k,j)=>D(['Ceket','Ten','Saç'][j],'',['I','II','III'].map((v,l)=>B(k,(s[k]===l?'✓ ':'')+v,l)).join(''))).join('')+B('walk','Şehirde gör'),
- travel:()=>D('Şehir turu','WASD veya oklar • Görüş V • Çıkış Esc',B('walk','Yürü')+B('drive',s.items[12]?'SUV sür':'Araç sür')+B('drone','Drone')+B('office','Üst kat ofisi',0,!g.lv(9))+B('boat','Yat turu',0,!s.items[4])+B('jet','Jet turu',0,!s.items[5]))+go('life')+go('map'),
+ travel:()=>D('Şehir turu','Sol çubukla yürü, ekranı kaydırarak dön. Klavyede WASD, koşmak için Shift, zıplamak için boşluk, konuşmak için E. Görüş V • Çıkış Esc',B('walk','Yürü ve konuş')+B('drive',s.items[12]?'SUV sür':'Araç sür')+B('drone','Drone')+B('office','Üst kat ofisi',0,!g.lv(9))+B('boat','Yat turu',0,!s.items[4])+B('jet','Jet turu',0,!s.items[5]))+go('life')+go('map'),
  camera:()=>D('Şehir albümü','Fotoğrafları cihazına indir.',B('photo','Fotoğraf çek')+B('drone','Drone uçur')+B('cine','Sinematik tur')),
  map:()=>D('Harita','Şoförün varsa doğrudan varırsın.')+LOTS.map((l,i)=>D(l.icon+' '+l.name,'',B('focus','Göster',i)+(i<10||i>=12?B('nav',s.items[6]?'Şoförle git':'Yol tarifi',i):''))).join(''),
  messages:()=>D('Gelen kutusu','',go('staff')+go('bank')+go('merge'))+logs('messages'),

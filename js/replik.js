@@ -14,14 +14,15 @@ export function setupVoice(g){
     document.body.append(document.getElementById('caption'));
   });
 }
-export function speak(event,preview=false){
+export function speak(event,preview=false,dialogue=false){
   if(!game||!game.meta.sound||game.meta.speech==='off'||document.hidden||document.body.classList.contains('ezanda'))return;
   if(!preview&&player&&!player.paused&&!player.ended)return;
   if(!preview&&performance.now()-last< (event==='work'||event==='cash'?10000:2100)&&last)return;
-  const pool=Object.keys(lines).filter(k=>k.replace(/\d/g,'')===event);
-  if(!pool.length)return;
+  if(!dialogue&&document.querySelector("#foot.busy"))return;
+  const pool=dialogue?[event]:Object.keys(lines).filter(k=>k.replace(/\d/g,'')===event);
+  if(!pool.length||!lines[pool[0]])return;
   const id=pool[(turn[event]??(sohbet[pool[0]]?Math.floor(Math.random()*pool.length):0))%pool.length];
-  turn[event]=(turn[event]??(sohbet[pool[0]]?Math.floor(Math.random()*pool.length):0))+1;
+  turn[event]=pool.indexOf(id)+1;
   stopVoice();
   last=performance.now();
   const [actor,line]=lines[id],label=document.getElementById('caption');

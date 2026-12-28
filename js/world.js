@@ -327,6 +327,12 @@ export class World {
   }
   #movePeople(dt) {
     const o = {}; this.walkers.forEach((w, i) => {
+      if(this.chatNPC?.id===i){
+        const p=this.chatNPC;
+        Q.setFromAxisAngle(UP,p.face||0);
+        this.crowd.set(i,M.compose(V.set(p.x,.1,p.z),Q,S1.setScalar(w.k)),0);
+        return;
+      }
       w.s += w.v * dt; this.#loop(w.c, w.r, w.s, w.h, .8, o);
       // Ev, iş ve alışveriş arasında kaldırımı izleyen yayalar.
       if(i<24){
@@ -344,7 +350,13 @@ export class World {
         w.px+=vx;w.pz+=vz;o.x=w.px+(i%4)*.12;o.z=w.pz+(i%3)*.1;o.dx=vx*Math.sign(w.v);o.dz=vz*Math.sign(w.v);
         if(!vx&&!vz){w.s-=w.v*dt;if(shopping&&w.paid!==this.tripDay){w.paid=this.tripDay;this.purchase?.(i%6)}}
       }
-       const sg = Math.sign(w.v); Q.setFromAxisAngle(UP, Math.atan2(o.dx * sg, o.dz * sg)); this.crowd.set(i, M.compose(V.set(o.x, .1, o.z), Q, S1.setScalar(w.k)), Math.abs(w.s) * 13 + w.p);
+       // Mahallede sabit karşılaşma noktaları
+       if(this.walking && i>=24 && i<29){
+         o.x=i===24?5.84:6.3+(i%2?.63:-.63);
+         o.z=[3.65,-3,-9,10,16][i-24];
+         o.dx=.3*Math.sign(w.v);o.dz=Math.sign(w.v);
+       }
+       const sg = Math.sign(w.v); Q.setFromAxisAngle(UP, Math.atan2(o.dx * sg, o.dz * sg)); this.crowd.set(i, M.compose(V.set(o.x, .1, o.z), Q, S1.setScalar(w.k)), this.walking&&i>=24&&i<29?0:Math.abs(w.s)*13+w.p);
       this.pBlob.setMatrixAt(i, M.compose(V.set(o.x, .125, o.z), Q, S1.set(.34, 1, .3)));
     }); this.crowd.done(); this.pBlob.instanceMatrix.needsUpdate = true;
   }
@@ -499,7 +511,7 @@ export class World {
     else { this.fr ??= new T.Frustum(); this.fr.setFromProjectionMatrix(M.multiplyMatrices(this.camera.projectionMatrix, this.camera.matrixWorldInverse)); this.forest.cull(this.fr.planes); }
     this.afterView?.(dt); if (this.uh?.on) this.uh.render(dt); else this.renderer.render(this.scene, this.camera);this.afterDraw?.();
     if (!this.adaptOff) this.#adapt(real);
-    this.crowd.m.count = this.pBlob.count = Math.round(130 * Math.max(.35, this.lod) * (this.cam.dist > 105 ? .7 : 1));
+    this.crowd.m.count = this.pBlob.count = Math.max(this.walking?32:0,Math.round(130 * Math.max(.35, this.lod) * (this.cam.dist > 105 ? .7 : 1)));
   }
 }
 let _p, _c, _s, _r;
