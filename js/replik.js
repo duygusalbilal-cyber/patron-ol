@@ -20,8 +20,8 @@ export function speak(event,preview=false){
   if(!preview&&performance.now()-last< (event==='work'||event==='cash'?10000:2100)&&last)return;
   const pool=Object.keys(lines).filter(k=>k.replace(/\d/g,'')===event);
   if(!pool.length)return;
-  const id=pool[(turn[event]??0)%pool.length];
-  turn[event]=(turn[event]??0)+1;
+  const id=pool[(turn[event]??(sohbet[pool[0]]?Math.floor(Math.random()*pool.length):0))%pool.length];
+  turn[event]=(turn[event]??(sohbet[pool[0]]?Math.floor(Math.random()*pool.length):0))+1;
   stopVoice();
   last=performance.now();
   const [actor,line]=lines[id],label=document.getElementById('caption');

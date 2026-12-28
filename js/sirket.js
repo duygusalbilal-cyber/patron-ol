@@ -65,7 +65,7 @@ export function company(g,notify=()=>{},speak=()=>{},rng=Math.random){
  const investment=i=>Math.ceil(industries[i][4]*s.price*1.7**s.branches[i].lv);
  const working=()=>s.team.filter(p=>p.rest<s.day);
  const strike=()=>!!s.team.length&&(s.late>=2||sum(s.team.map(p=>p.mood))/s.team.length<27);
- const output=i=>Math.max(1,Math.floor((s.branches[i].lv+1)*(1+sum(working().map(p=>p.skill*p.mood*(110-p.tired)/1e6))*(s.conflict?.72:1))));
+ const output=i=>Math.max(1,Math.floor((s.branches[i].lv+1)*(1+sum(working().map(p=>p.skill*p.mood*(110-p.tired)/1e6))*(s.conflict ? .72 : 1))));
  const running=()=>s.late<3&&!strike();
  const bills=()=>({
   wages:sum(s.team.map(p=>p.salary)),
@@ -116,6 +116,7 @@ export function company(g,notify=()=>{},speak=()=>{},rng=Math.random){
   s.team=s.team.filter(p=>{
    if(p.warn&&s.day-p.warn>=2&&s.bought.length<3){push('news',names[p.id]+' rakibe transfer oldu.');return false}return true;
   });
+  if(s.team.length<2)s.conflict=false;
   if(s.team.length>=2&&s.day%4===0&&!s.conflict){s.conflict=true;log('messages','İki şube müdürü bütçeyi paylaşamıyor. Arabuluculuk gerekiyor.')}
   if(!was&&strike()){post('İşçiler meydanda! Üretim durdu.');push('news','Toplu grev başladı. Ekiple görüş.','grev')}
   if(s.day%3===0&&s.team.length){
@@ -173,7 +174,7 @@ export function company(g,notify=()=>{},speak=()=>{},rng=Math.random){
    case 'hire':
     if(p||!names[i]||!pay(100+50*i))return poor;
     s.team.push({id:i,skill:35+i*6,mood:80,loyal:65,tired:0,salary:20+i*5,rest:0,raised:s.day});t=names[i]+' ekibe katıldı.';voice='hire';break;
-   case 'fire':if(!p||!pay(p.salary*2))return poor;s.team=s.team.filter(w=>w!==p);rep(-5);post('Bir arkadaşımız daha işten çıkarıldı.');t='Kıdem ödendi.';break;
+   case 'fire':if(!p||!pay(p.salary*2))return poor;s.team=s.team.filter(w=>w!==p);if(s.team.length<2)s.conflict=false;rep(-5);post('Bir arkadaşımız daha işten çıkarıldı.');t='Kıdem ödendi.';break;
    case 'bonus':if(!p||!pay(p.salary))return poor;p.mood=clamp(p.mood+24);p.loyal=clamp(p.loyal+30);p.warn=0;voice='prim';t='Prim ödendi.';break;
    case 'raise':if(!p)return '';p.salary=Math.ceil(p.salary*1.2);respond(p,true);p.warn=0;p.raised=s.day;voice='prim';t='Maaş arttı.';break;
    case 'deny':if(!p?.ask)return '';respond(p,false);p.raised=s.day;voice='zam';t='Talep reddedildi.';break;

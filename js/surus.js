@@ -42,7 +42,7 @@ export function controls(pad,keys){
   }
   if(turn){
    const {r,k}=turn;
-   v=Math.max(0,Math.min(3.6,v));turn.t=Math.min(F,turn.t+v*dt/r);
+   v=Math.max(keys.has('KeyS')||keys.has('ArrowDown')?0:1.55,Math.min(3.6,v));turn.t=Math.min(F,turn.t+v*dt/r);
    const u=r*(Math.sin(turn.t)-1),b=r*(1-Math.cos(turn.t))*k;
    x=turn.x+u*dx+b*dz;z=turn.z+u*dz-b*dx;
    angle=dir*F+k*turn.t;

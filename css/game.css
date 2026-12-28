@@ -104,3 +104,19 @@ button:focus-visible{outline:3px solid #58b6ff;outline-offset:2px}
 #ezanP{aspect-ratio:16/9;min-height:200px;width:100%;border-radius:12px;overflow:hidden;background:#10242d;color:#fff;display:grid;place-items:center;text-align:center}#ezanP iframe{width:100%;height:100%;border:0;display:block}#ezanP p{padding:16px;font-size:15px}#ezanP a{color:var(--gold)}
 .row.sira{outline:2px solid #0f7a60;outline-offset:-2px}#il{font:inherit;font-weight:700;padding:8px 10px;border-radius:10px;border:1px solid var(--line);background:#fff;color:#222;font-size:16px}.not{color:var(--ink2);font-size:13px;text-align:center;padding:4px 10px 10px}
 @media(min-width:760px){#ezan{left:auto;right:16px;bottom:96px;width:400px;margin:0}}
+
+.ih section{padding:12px;margin:10px 0 16px;border:1px solid #809bb544;border-radius:14px;background:#599ccc0d}
+.ih section b{font-size:16px}
+.ih progress{width:100%;accent-color:#16ab88}
+.ih .btn+.btn{margin-top:8px}
+.ih [data-a=ihCancel]{background:#842f42;color:white}
+[data-a=ihale]{margin-bottom:10px;background:linear-gradient(110deg,#143662,#006b65);color:white}
+.holding nav{display:flex;flex-wrap:wrap;gap:5px;margin:10px 0}
+.holding nav button{border-radius:10px;background:#dbe5ec;color:#153145;font-size:13px;padding:9px}
+.holding nav [aria-pressed=true]{background:#0c655e;color:#fff}
+.holding .btn{white-space:normal;max-width:100%;margin:3px 4px 3px 0;font-size:14px}
+.holding .card{overflow-wrap:anywhere}
+#tools #province{background:#11534e;color:#f2ffce}
+#tools{max-width:calc(100% - 24px);flex-wrap:wrap}
+#fallbackAtlas{position:absolute;inset:0;pointer-events:none;background:#123849;display:grid;place-items:center}
+#fallbackAtlas svg{max-height:70vh;max-width:920px}

@@ -5,7 +5,7 @@ import {company,industries,goods,exchange,chapters,rivals,names,traits} from './
 import {speak} from './replik.js?v=35';
 import {sohbet} from './sohbet.js';
 import {street} from './sokak.js';
-const apps={weather:'🌦️ Hava',story:'🏆 Hikâye',sector:'🏗️ Sektörler',staff:'👥 Ekip',messages:'💬 Mesajlar',bank:'🏦 Banka',market:'📈 Borsa',merge:'🤝 Birleşme',estate:'🏡 Emlak',life:'⌚ Yaşam',profile:'👔 Karakter',map:'🗺️ Harita',camera:'📷 Kamera',feed:'❤️ Sosyal',news:'📰 Haberler',voice:'🎙️ Sesler',travel:'🚘 Gezinti'};
+const apps={story:'🏆 Hikâye',sector:'🏗️ Sektörler',staff:'👥 Ekip',messages:'💬 Mesajlar',bank:'🏦 Banka',market:'📈 Borsa',merge:'🤝 Birleşme',estate:'🏡 Emlak',life:'⌚ Yaşam',profile:'👔 Karakter',map:'🗺️ Harita',camera:'📷 Kamera',feed:'❤️ Sosyal',news:'📰 Haberler',voice:'🎙️ Sesler',travel:'🚘 Gezinti',weather:'🌦️ Hava'};
 const $=x=>document.getElementById(x),esc=v=>String(v).replace(/[<>&"']/g,'');
 const B=(a,t,i=0,off=false)=>'<button data-c="'+a+'" data-i="'+i+'" '+(off?'disabled':'')+'>'+t+'</button>';
 const D=(n,t='',b='')=>'<article><strong>'+n+'</strong><p>'+t+'</p>'+b+'</article>';
@@ -16,7 +16,7 @@ export function phone(g,w,toast,open,act){
  let page='home',timer;
  function tip(t){$('notice').textContent=t;clearTimeout(timer);timer=setTimeout(()=>$('notice').textContent='',3000)}
  const walk=w&&street(w,C,toast,speak),sky=w&&climate(w,g,C,toast);
- if(w){const prev=w.afterView;w.afterView=dt=>{prev(dt);sky.tick(dt)}}
+ if(w){w.purchase=i=>{if(g.lv(i))g.x.add_money(Math.max(2,g.x.biz_rev(i)*.1))};const prev=w.afterView;w.afterView=dt=>{prev(dt);sky.tick(dt)}}
  const logs=k=>s[k].map((z,i)=>D('Gün '+z.d,esc(z.t),k!=='messages'?'':z.answered?'✓ '+esc(z.answered):B('yes','İlgileneceğim',i)+B('later','Sonra',i))).join('');
  const views={
  home:()=>'<div class="panorama">'+IL81[g.S[11]%81]+' • Gün '+s.day+'<h2>'+esc(s.name)+'</h2>'+chapters[Math.min(9,s.chapter)][0]+'<br>İtibar '+s.rep+'/100</div><div class="gridApps">'+Object.entries(apps).map(([k,v])=>B('go','<i>'+v.split(' ')[0]+'</i>'+v.split(' ')[1],k)).join('')+'</div>',
@@ -49,6 +49,7 @@ export function phone(g,w,toast,open,act){
   if(k==='biz'){h.close();open('biz');return}
   open(null);page=k;if(k==='messages')s.alert=0;
   if(!h.open)h.showModal();draw(true);
+  if(k==='story'&&s.chapter<10)speak(['open','cay','asistan','usta','uret','banka','rakip','piyasa','haber','win'][s.chapter]);
   if(k==='messages'&&s.items[8])speak('asistan');
  }
  $('mobile').onclick=()=>show();

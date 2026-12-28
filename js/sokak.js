@@ -24,8 +24,8 @@ export function street(w,C,toast,speak){
  for(const car of auto){
   const rear=box(car,0x1e2737,0,.22,-.753,.28,.08,.022);
   for(const side of [-1,1]){
-   const lamp=box(car,0xff1a0a,.25*side,.305,-.751,.19,.064,.038);
-   lamp.material.emissive.set(0xff1804);
+   const lamp=box(car,0xff1a0a,.217*side,.24,-.68,.117,.034,.028);
+   lamp.material.emissive.set(0x991804);
    const rim=box(car,0x494f5d,.266*side,.115,-.76,.13,.047,.035)
   }
  }
@@ -46,6 +46,17 @@ export function street(w,C,toast,speak){
  box(arm,0x354152,5,8.7,0,.04,2.6,.04);box(arm,0xf68525,5,7.4,0,1,.5,.6);
  const truck=car('van',0xffc628);
  const flag=box(crane,0xd32b31,.66,10.75,0,1.32,.75,.05);
+ const ad=document.createElement('canvas');ad.width=512;ad.height=128;
+ const ctx=ad.getContext('2d'),texture=new T.CanvasTexture(ad);texture.colorSpace=T.SRGBColorSpace;
+ const sign=new T.Mesh(new T.PlaneGeometry(3.4,.85),new T.MeshBasicMaterial({map:texture,side:T.DoubleSide}));scene.add(sign);sign.position.set(2.1,1.55,4.83);
+ box(scene,0x282c3a,2.1,.68,4.78,.085,1.36,.085);
+ let signText='';
+ function updateSign(){
+  const name=C.strike()?'GREV VAR':Math.floor(w.time/7)%2?s.brand.toLocaleUpperCase('tr')+'  •  '+s.rep+'/100':'PATRON OL  /  '+s.day+'. GÜN';
+  if(name===signText)return;signText=name;
+  ctx.fillStyle=C.strike()?'#ac2933':'#073249';ctx.fillRect(0,0,512,128);ctx.fillStyle='#f1d890';ctx.fillRect(0,114,512,7);
+  ctx.font='bold 48px system-ui';ctx.textAlign='center';ctx.fillText(name,256,80,480);texture.needsUpdate=true
+ }
  const lights=new T.InstancedMesh(new T.BoxGeometry(.17,.08,.04),new T.MeshBasicMaterial({color:0xff2418}),60);scene.add(lights);
  const parasol=new T.InstancedMesh(new T.ConeGeometry(.32,.14,10),new T.MeshStandardMaterial(),32);scene.add(parasol);
  const wet=new T.InstancedMesh(new T.CircleGeometry(1,18).rotateX(-Math.PI/2),new T.MeshStandardMaterial({color:0x92bfdb,transparent:true,depthWrite:false,metalness:.5,roughness:.08}),80);
@@ -56,7 +67,7 @@ export function street(w,C,toast,speak){
  let mode='',x=5.8,z=5,angle=Math.PI,v=0,phase=0,first=false,dest,buildEnd=0,crash=0,next=55,photoNext=false,chatter=0,snow=0;
  const free=(a,b)=>Math.abs(a)<31.8&&Math.abs(b)<37.9&&(Math.abs(a-Math.round(a/12.6)*12.6)>4.9||Math.abs(b-Math.round(b/12.6)*12.6)<1.4);
  function stop(){
-  mode='';keys.clear();document.body.classList.remove('explore','driving');pad.hidden=true;headlight.intensity=0;shadow.visible=hero.visible=room.visible=false;auto.forEach(a=>a.visible=false);w.resize();w.overview();
+  mode='';w.driver=null;keys.clear();document.body.classList.remove('explore','driving');pad.hidden=true;headlight.intensity=0;shadow.visible=hero.visible=room.visible=false;auto.forEach(a=>a.visible=false);w.resize();w.overview();
  }
  function start(k,i){
   ctrl.reset();document.body.classList.toggle('driving',k==='drive');
@@ -80,13 +91,13 @@ export function street(w,C,toast,speak){
  const held=(a,b)=>Number(keys.has(a)||keys.has(b));
  const tmp=new T.Matrix4();
  function update(dt){
-  const time=w.time,rain=w.weather.r;
+  const time=w.time,rain=w.weather.r;updateSign();
   snow=Math.min(.85,Math.max(0,snow+dt*(w.weather.s>.2?.035:-.06)));
   wet.visible=rain+snow>.03;wet.material.opacity=Math.max(rain*.5,snow);wet.material.color.set(snow>.05?0xffffff:0x7ea3c5);
   parasol.visible=rain>.1;
   if(parasol.visible)for(let i=0;i<32;i++){w.crowd.m.getMatrixAt(i,tmp);tmp.elements[13]+=.74;parasol.setMatrixAt(i,tmp)}parasol.instanceMatrix.needsUpdate=true;
   let j=0;
-  for(const a of w.cars)if(a.v<1.9||w.night>.5)for(const side of [-.26,.26]){
+  for(const a of w.cars)if(!a.occluded)if(a.v<1.9||w.night>.5)for(const side of [-.26,.26]){
    o.position.set(a.x-a.dx*a.L*.5+a.dz*side,.29,a.z-a.dz*a.L*.5-a.dx*side);o.rotation.y=Math.atan2(a.dx,a.dz);o.scale.setScalar(1);o.updateMatrix();lights.setMatrixAt(j++,o.matrix)
   }
   lights.count=j;lights.instanceMatrix.needsUpdate=true;
@@ -111,12 +122,12 @@ export function street(w,C,toast,speak){
   dx=Math.sin(angle);dz=Math.cos(angle);phase+=Math.abs(v)*dt*10;
   hero.visible=mode==='walk'&&!first;
   for(let i=0;i<hero.count;i++){o.position.set(x-i*.55,.11,z+i*.55);o.rotation.y=angle;o.updateMatrix();avatar.set(i,o.matrix,phase)}avatar.done();
-  const car=auto[+!!s.items[12]];car.visible=drive&&!first;car.position.set(x,.04,z);car.rotation.y=angle;
+  w.driver=drive?{x,z,dx,dz}:null;const car=auto[+!!s.items[12]];car.visible=drive&&!first;car.position.set(x,.04,z);car.rotation.y=angle;
   shadow.visible=drive||hero.visible;shadow.position.set(x,.039,z);shadow.rotation.y=angle;shadow.scale.set(drive?1.5:.56,1,drive?2.8:.55);
   headlight.position.set(x+dx*.77,.43,z+dz*.77);headlight.target.position.set(x+dx*5,0,z+dz*5);
   headlight.intensity=drive?(w.night*23+rain*8):0;
-  cam.near=.035;cam.fov=drive?64+Math.abs(v)*.8:65;
-  const d=first?0:drone?9:drive?3:1.55;
+  cam.near=.035;cam.fov=drive?69+Math.abs(v)*.8:65;
+  const d=first?0:drone?9:drive?3.4:1.55;
   cam.position.set(x-dx*d,drone?35:first?.75:drive?1.8:1.04,z-dz*d);
   cam.lookAt(x+dx*3,drone?(first?23:4):first?.69:.37,z+dz*3);
   if(mode==='jet'){const u=time*.1;cam.position.set(69*Math.cos(u),37,69*Math.sin(u));cam.lookAt(0,3,0)}

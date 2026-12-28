@@ -13,7 +13,7 @@ export function climate(w,g,C,toast){
  function launch(k,natural=false){
   if(!events[k])return;
   kind=k;left=k==='clear'?0:k==='quake'?8:38;auto=175;
-  w.storm=0;w.afet.hT=w.afet.dT=w.afet.yT=0;
+  w.storm=0;if(k==='simsek'||k==='kasirga'){w.flash=1;w.handlers.thunder?.()}w.afet.hT=w.afet.dT=w.afet.yT=0;
   if(['hortum','kasirga','simsek','dalga','yangin'].includes(k))w.afet.oynat(k);
   if(['rain','sel','hail'].includes(k))w.storm=left;
   if(k==='clear')kind='';
@@ -32,7 +32,7 @@ export function climate(w,g,C,toast){
   if((left-=dt)<=0)kind='';
   const c=w.camera.position;
   const snowy=kind==='tipi'||kind==='snow';
-  if(snowy){w.weather.snow.visible=true;const u=w.weather.snow.material.uniforms;u.a.value=1;u.t.value+=dt;u.px.value=5;u.c.value.set(c.x,0,c.z)}
+  if(snowy){w.weather.snow.visible=true;w.weather.rain.visible=false;const u=w.weather.snow.material.uniforms;u.a.value=1;u.t.value+=dt;u.px.value=5;u.c.value.set(c.x,0,c.z)}
   white=T.MathUtils.clamp(white+dt*((snowy||w.tema?.kar)?.065:-.08),0,1);
   U.uKar.value=white;
   U.uRain.value+=((w.weather.r>.1?w.weather.r:0)-U.uRain.value)*Math.min(1,dt*.75);
