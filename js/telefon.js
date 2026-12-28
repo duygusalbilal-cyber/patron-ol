@@ -1,11 +1,12 @@
-import {events,seasons,climate} from './iklim.js';
+import {events,seasons,climate} from './iklim.js?v=40';
 import {tl,LOTS} from './data.js?v=31';
-import {IL81} from './turkiye.js?v=35';
+import {IL81} from './turkiye.js?v=40';
 import {company,industries,goods,exchange,chapters,rivals,names,traits} from './sirket.js';
 import {speak} from './replik.js?v=39';
 import {sohbet} from './sohbet.js';
 import {street} from './sokak.js?v=39';
-const apps={story:'🏆 Hikâye',sector:'🏗️ Sektörler',staff:'👥 Ekip',messages:'💬 Mesajlar',bank:'🏦 Banka',market:'📈 Borsa',merge:'🤝 Birleşme',estate:'🏡 Emlak',life:'⌚ Yaşam',profile:'👔 Karakter',map:'🗺️ Harita',camera:'📷 Kamera',feed:'❤️ Sosyal',news:'📰 Haberler',voice:'🎙️ Sesler',travel:'🚘 Gezinti',weather:'🌦️ Hava'};
+import {aviation} from './havacilik.js';
+const apps={air:'✈️ Havacılık',story:'🏆 Hikâye',sector:'🏗️ Sektörler',staff:'👥 Ekip',messages:'💬 Mesajlar',bank:'🏦 Banka',market:'📈 Borsa',merge:'🤝 Birleşme',estate:'🏡 Emlak',life:'⌚ Yaşam',profile:'👔 Karakter',map:'🗺️ Harita',camera:'📷 Kamera',feed:'❤️ Sosyal',news:'📰 Haberler',voice:'🎙️ Sesler',travel:'🚘 Gezinti',weather:'🌦️ Hava'};
 const $=x=>document.getElementById(x),esc=v=>String(v).replace(/[<>&"']/g,'');
 const B=(a,t,i=0,off=false)=>'<button data-c="'+a+'" data-i="'+i+'" '+(off?'disabled':'')+'>'+t+'</button>';
 const D=(n,t='',b='')=>'<article><strong>'+n+'</strong><p>'+t+'</p>'+b+'</article>';
@@ -16,11 +17,13 @@ export function phone(g,w,toast,open,act){
  let page='home',timer;
  function tip(t){$('notice').textContent=t;clearTimeout(timer);timer=setTimeout(()=>$('notice').textContent='',3000)}
  const walk=w&&street(w,C,toast,speak,g),sky=w&&climate(w,g,C,toast);
- if(w){w.purchase=i=>{if(g.lv(i))g.x.add_money(Math.max(2,g.x.biz_rev(i)*.1))};const prev=w.afterView;w.afterView=dt=>{prev(dt);sky.tick(dt)}}
+ const air=aviation(g,C,w,toast,B,D,h,tip,show,sky);
+ let refresh=0;
+ if(w){w.purchase=i=>{if(g.lv(i))g.x.add_money(Math.max(2,g.x.biz_rev(i)*.1))};const prev=w.afterView;w.afterView=dt=>{prev(dt);sky.tick(dt);air.scene.update(dt);air.posts.update()}}
  const logs=k=>s[k].map((z,i)=>D('Gün '+z.d,esc(z.t),k!=='messages'?'':z.answered?'✓ '+esc(z.answered):B('yes','İlgileneceğim',i)+B('later','Sonra',i))).join('');
- const views={
+ const views={air:air.render,
  home:()=>'<div class="panorama">'+IL81[g.S[11]%81]+' • Gün '+s.day+'<h2>'+esc(s.name)+'</h2>'+chapters[Math.min(9,s.chapter)][0]+'<br>İtibar '+s.rep+'/100</div><div class="gridApps">'+Object.entries(apps).map(([k,v])=>B('go','<i>'+v.split(' ')[0]+'</i>'+v.split(' ')[1],k)).join('')+'</div>',
- weather:()=>D('Görüntü','Ultra High • Yansıma, çevresel gölge ve ışık parlaması. Ağır gelirse çözünürlük düşer.',B('quality','Ultra High','uhigh')+B('quality','Otomatik','auto')+B('quality','Hafif','dusuk'))+D('Mevsimler','Otomatik döngüde her mevsim 3 dakika.',Object.entries(seasons).map(([k,t])=>B('season',t,k)).join(''))+D('Hava ve afetler', (sky?.kind||'')+' • Denemelerden onarım ücreti alınmaz.',Object.entries(events).map(([k,t])=>B('weather',t,k)).join(''))+D('Işık','',B('day','Gece','gece')+B('day','Gündüz','gunduz')+B('day','Döngü','auto')),
+ weather:()=> (sky?D(IL81[g.S[11]%81]+' • '+sky.profile().zone,'Merkez '+sky.profile().t+' °C · Zirve '+sky.profile().hill+' °C<br>'+sky.profile().summary+' · Oyun tahmini',B('ridge','Tepelere git')):'')+D('Görüntü','Ultra High • Yansıma, çevresel gölge ve ışık parlaması. Ağır gelirse çözünürlük düşer.',B('quality','Ultra High','uhigh')+B('quality','Otomatik','auto')+B('quality','Hafif','dusuk'))+D('Mevsimler','Otomatik döngüde her mevsim 3 dakika.',Object.entries(seasons).map(([k,t])=>B('season',t,k)).join(''))+D('Hava ve afetler', (sky?.kind||'')+' • Denemelerden onarım ücreti alınmaz.',Object.entries(events).map(([k,t])=>B('weather',t,k)).join(''))+D('Işık','',B('day','Gece','gece')+B('day','Gündüz','gunduz')+B('day','Döngü','auto')),
  story:()=>chapters.map(([n,who,t,k],i)=>D((i<s.chapter?'✓ ':i>s.chapter?'🔒 ':'▶ ')+(i+1)+' • '+n,who+' — '+t,i===s.chapter?go(k)+B('story','Ödül '+tl(200*3**i),0,!C.fulfill()):'')).join(''),
  sector:()=>D('Üretim zinciri','90 saniyede bir stok gelir. Günde bir ek vardiya yapabilirsin. Girdiler varsa her birinden bir adet kullanılır ve 3 ek ürün çıkar. Satış vergisi %10.',go('staff'))+industries.map(([icon,n,sub,act,c,inputs,u],i)=>{
   const b=s.branches[i];
@@ -52,11 +55,13 @@ export function phone(g,w,toast,open,act){
   if(k==='story'&&s.chapter<10)speak(['open','cay','asistan','usta','uret','banka','rakip','piyasa','haber','win'][s.chapter]);
   if(k==='messages'&&s.items[8])speak('asistan');
  }
+ $('skyOpen').onclick=()=>show('air');
  $('mobile').onclick=()=>show();
  h.onclose=()=>{document.body.append($('caption'));g.save()};
  h.onclick=e=>{
   const el=e.target.closest('button');if(!el||el.disabled)return;
   const {c:a,i:id}=el.dataset,i=+id;
+  if(a?.startsWith('av')){const reset=air.click(a.slice(2),i);if(h.open)draw(reset);return}
   if(a==='go')return show(id);
   if(a==='back')return page==='home'?h.close():show();
   if(a==='exit')return h.close();
@@ -65,9 +70,11 @@ export function phone(g,w,toast,open,act){
    if(a==='weather')sky.launch(id);else act[a==='quality'?'gfx':a==='day'?'sky':'tema']({m:id});
    h.close();return
   }
+  if(a==='ridge'){if(sky.ridge.visit())h.close();else tip('Bu alanda tepe yok.');return}
   if(a==='say')return speak(id,true);
   if(['walk','drive','drone','office','boat','jet','nav','photo','cine','focus'].includes(a)){
    if(!w)return tip('WebGL gerekli.');
+   if(a==='boat'&&!w.yacht)return tip('Bu bölgede açık deniz rotası yok.');
    h.close();if(a==='focus')return w.focus(i,false);
    if(a==='cine')return $('cine').click();
    if(a==='photo')return walk.photo();
@@ -84,7 +91,9 @@ export function phone(g,w,toast,open,act){
   }
   g.save();draw();
  };
- return {C,walk,sky,show,tick(dt){
+ return {air,C,walk,sky,show,tick(dt){
+  air.F.tick(dt);air.ops.tick(dt);
+  if(page==='air'&&h.open&&air.timed&&(refresh-=dt)<=0&&!panel.querySelector('button:active')){refresh=1;draw()}
   if(C.tick(dt)&&h.open&&!h.querySelector('input:focus'))draw();
   $('mobile').textContent='▣ Telefon'+(s.alert?' • '+Math.min(99,s.alert):'');
   $('balance').textContent=tl(g.S[1])+' · '+Math.ceil(90-s.time)+' sn';

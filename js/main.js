@@ -1,5 +1,5 @@
 // Oyun akışı: motor (C++) ↔ şehir (three.js) ↔ arayüz
-import {phone} from './telefon.js?v=39';
+import {phone} from './telefon.js?v=40';
 let sim;
 import {cast,setupVoice,speak,stopVoice} from './replik.js?v=39';
 import { deniz, icon } from './deniz.js?v=39';
@@ -11,7 +11,7 @@ import { play, unlock, setSound } from './sound.js?v=35';
 import * as H from './holding.mjs';
 import {atlas} from './atlas.mjs';
 let holdingPage=0;
-import { kur, IL81 } from './turkiye.js?v=35';
+import { kur, IL81 } from './turkiye.js?v=40';
 
 const $ = id => document.getElementById(id), el = (h) => { const t = document.createElement('template'); t.innerHTML = h.trim(); return t.content.firstChild; };
 const today = (d = 0) => new Date(Date.now() - d * 864e5).toLocaleDateString('en-CA');
@@ -86,7 +86,7 @@ function evShow(q) { evNow = q; evLeft = 40; $('olay').innerHTML = `<i>${q.e}</i
 function evOpen() { const q = evNow; if (!q) return; evNow = null; $('olay').hidden = true; modal(`<div class="e">${q.e}</div><h2>${q.t}</h2><p>${q.p}</p>`, q.o.map(([t, f, c]) => [t, () => { f && f(); draw(true); g.save(); }, c])); }
 function evTick(dt) {
   if (evWas && !(g.S[13] > 0)) { evWas = false; const f = evEnd; evEnd = null; f && f(); }
-  if ($('phone').open||sim?.walk?.active||$('fleet').open||!$('modal').hidden) return;
+  if ($('phone').open||sim?.air?.scene?.active||sim?.walk?.active||$('fleet').open||!$('modal').hidden) return;
   if (evNow) { evLeft -= dt; $('olay').querySelector('u').style.transform = `scaleX(${Math.max(0, evLeft / 40)})`; if (evLeft <= 0) { const q = evNow; evNow = null; $('olay').hidden = true; if (q.d !== undefined) q.o[q.d][1](); } return; }
   if (g.S[13] > 0 || g.totalLv() < 8 || world?.cine || !$('modal').hidden) return;
   evAt -= dt; if (evAt <= 0) { evAt = 110 + Math.random() * 90; evShow(TR.olay() || olaySec(evApi)); }
@@ -387,14 +387,14 @@ addEventListener('pagehide', () => g?.save());
   $('cashout').onclick=allIncome;
   fleetTick=deniz(g,base,play,toast);
   addEventListener('keydown',e=>{
-    if(e.repeat||e.ctrlKey||e.metaKey||e.altKey||!$('modal').hidden||$('phone').open||sim?.walk?.active||$('fleet').open||world?.cine||e.target.closest('select,input,textarea'))return;
+    if(e.repeat||e.ctrlKey||e.metaKey||e.altKey||!$('modal').hidden||$('phone').open||sim?.air?.scene?.active||sim?.walk?.active||$('fleet').open||world?.cine||e.target.closest('select,input,textarea'))return;
     if(e.code==='Escape')open(null);
     if(e.code==='KeyT')allIncome();
     if(e.code==='KeyR')$('harbor').click();
     if(e.code==='Space'&&(!e.target.closest('button')||e.target===document.activeElement&&!e.target.matches(':focus-visible'))){e.preventDefault();work()}
   });
   try {
-    const { World } = await import('./world.js?v=39'); const w = new World($('view'), LOTS, k => { $('loadB').style.width = k * 100 + '%'; }); await w.load(); world = w; w.mode = g.meta.sky; w.setTheme(g.meta.tema); w.handlers.thunder = () => play('thunder');
+    const { World } = await import('./world.js?v=40'); const w = new World($('view'), LOTS, k => { $('loadB').style.width = k * 100 + '%'; }); await w.load(); world = w; w.mode = g.meta.sky; w.setTheme(g.meta.tema); w.handlers.thunder = () => play('thunder');
     w.handlers.lot = pick; w.handlers.balloon = gift; w.handlers.empty = () => open(null); w.handlers.cine = () => ACT.cine(); w.handlers.uhFail = () => { g.meta.gfx = 'ultra'; g.save(); toast('Ultra High bu cihaza ağır geldi; Ultra HD ile devam.'); };
     if (!g.meta.uh) { g.meta.uh = 1; if (g.meta.gfx === 'ultra') g.meta.gfx = 'uhigh'; } // en üst ayarı seçmiş olan yeni en üst ayara geçer
     if (g.meta.gfx) w.setQuality(g.meta.gfx); syncCity(false); w.update(.016);

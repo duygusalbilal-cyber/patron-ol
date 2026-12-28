@@ -38,11 +38,11 @@ export class Weather {
       const p = [], q = []; for (let i = 0; i < n; i++) { const a = [Math.random(), Math.random(), Math.random()]; p.push(...a); q.push(0); if (line) { p.push(...a); q.push(1); } }
       const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(p, 3)); g.setAttribute('aE', new T.Float32BufferAttribute(q, 1));
       const m = new T.ShaderMaterial({ transparent: true, depthWrite: false, fog: false, uniforms: { t: { value: 0 }, c: { value: new T.Vector3() }, a: { value: 0 }, s: { value: 90 }, px: { value: 3 } },
-        vertexShader: `attribute float aE; uniform float t, s, px; uniform vec3 c; varying float vA; void main(){ vec3 b = vec3(s, s*.55, s); vec3 p = position; ${line ? 'p.y -= t*1.35; p.x -= t*.12;' : 'p.y -= t*.055; p.x += sin(t*.7 + position.y*40.)*.012; p.z += cos(t*.5 + position.x*40.)*.012;'} p = fract(p - c/b); p = p*b + c - vec3(b.x*.5, 0., b.z*.5); ${line ? 'p.y += aE*2.6; p.x += aE*.16;' : ''} vA = ${line ? '1. - aE' : '1.'}; vec4 v = modelViewMatrix*vec4(p,1.); gl_Position = projectionMatrix*v; gl_PointSize = px*90./max(20.,-v.z); }`,
-        fragmentShader: `uniform float a; varying float vA; void main(){ ${line ? 'gl_FragColor = vec4(.78,.86,.95, a*.8*vA);' : 'float d = length(gl_PointCoord-.5); if (d > .5) discard; gl_FragColor = vec4(1.,1.,1., a*smoothstep(.5,.15,d)*.9);'} }` });
+        vertexShader: `attribute float aE; uniform float t, s, px; uniform vec3 c; varying float vA; void main(){ vec3 b = vec3(s, s*.55, s); vec3 p = position; ${line ? 'p.y -= t*1.35; p.x -= t*.12;' : 'p.y -= t*(.032+.04*position.z); p.x += sin(t*.7 + position.y*40.)*.012; p.z += cos(t*.5 + position.x*40.)*.012;'} p = fract(p - c/b); p = p*b + c - vec3(b.x*.5, 0., b.z*.5); ${line ? 'p.y += aE*2.6; p.x += aE*.16;' : ''} vA = ${line ? '1. - aE' : '1.'}; vec4 v = modelViewMatrix*vec4(p,1.); gl_Position = projectionMatrix*v; gl_PointSize = clamp(px*(.42+position.x)*110./max(20.,-v.z),1.,19.); }`,
+        fragmentShader: `uniform float a; varying float vA; void main(){ ${line ? 'gl_FragColor = vec4(.78,.86,.95, a*.8*vA);' : 'float d = length(gl_PointCoord-.5); if (d > .5) discard; gl_FragColor = vec4(1.,1.,1., a*(1.-smoothstep(.12,.5,d))*.95);'} }` });
       const o = line ? new T.LineSegments(g, m) : new T.Points(g, m); o.frustumCulled = false; o.renderOrder = 12; o.visible = false; scene.add(o); return o;
     };
-    this.rain = mk(2600, true); this.snow = mk(1100, false); this.r = this.s = 0;
+    this.rain = mk(2600, true); this.snow = mk(3300, false); this.r = this.s = 0;
   }
   update(dt, cam, dpr, storm, snow) {
     this.r += ((storm ? 1 : 0) - this.r) * Math.min(1, dt * .8); this.s += ((snow && !storm ? 1 : 0) - this.s) * Math.min(1, dt * .8);

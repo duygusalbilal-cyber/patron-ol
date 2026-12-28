@@ -1,0 +1,12 @@
+.aero{background:linear-gradient(115deg,#10223c,#135578 65%,#147c85);color:white;padding:16px;border-radius:16px}
+.aero small{letter-spacing:2px;color:#b2f7ec}.aero h2{margin:6px 0;color:white}
+#apps .airnav{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin:10px 0}
+#apps .airnav button{font-size:12px;padding:10px 1px;margin:0}
+#apps .airnav button:disabled{opacity:1;background:#ffd56a;color:#142c42}
+.airborne :is(#hud,#bar,#tags,#tools,#mission,#vakit,#olay,#sheet,nav){display:none!important}
+.airborne #view{pointer-events:none}
+#aircam:not([hidden]){position:fixed;z-index:50;bottom:calc(16px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:6px;width:max-content;max-width:96vw;border-radius:18px;padding:9px;background:#081e35eb;color:white}
+#aircam button{padding:12px 10px;background:#206782;color:white;border-radius:12px}
+#aircam strong{margin:0 8px;color:#ffda78}#aircam em{font-style:normal}
+#tools #skyOpen{background:#174263;color:#c7f9ff}
+@media(max-height:500px){#tools #skyOpen{position:absolute;bottom:0;left:105%;width:110px}}
