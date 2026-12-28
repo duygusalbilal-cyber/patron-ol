@@ -6,7 +6,10 @@ import { BIZ, LOTS, LOT_IS, LOT_UNI, LOT_CAMI, NB, ORDER, BASE, RES, MISSIONS, f
 import { RAKIP, yaris, olaySec, kodYap, kodOku } from './olay.js?v=31';
 import { EZAN, IL, simdi, vakitler, ilDegisti, oku, sustur } from './ezan.js?v=31';
 import { play, unlock, setSound } from './sound.js?v=31';
-import { kur } from './turkiye.js?v=31';
+import * as H from './holding.mjs';
+import {atlas} from './atlas.mjs';
+let holdingPage=0;
+import { kur, IL81 } from './turkiye.js?v=31';
 
 const $ = id => document.getElementById(id), el = (h) => { const t = document.createElement('template'); t.innerHTML = h.trim(); return t.content.firstChild; };
 const today = (d = 0) => new Date(Date.now() - d * 864e5).toLocaleDateString('en-CA');
@@ -157,10 +160,35 @@ function ihUpdate(msg) {
   toast(msg, true);
   draw(true);
 }
+function regionName(){
+  const n=H.province(g);
+  return String(n+1).padStart(2,'0')+' '+IL81[n];
+}
+function mapUpdate(){
+  $('province').textContent=regionName()+' ›';
+  if(!world){
+    let fallback=$('fallbackAtlas');
+    if(!fallback){
+      fallback=document.createElement('div');
+      fallback.id='fallbackAtlas';
+      $('view').after(fallback);
+    }
+    if(fallback.dataset.il!==regionName()){
+      fallback.dataset.il=regionName();
+      fallback.innerHTML=atlas(H.province(g));
+    }
+  }
+  world?.province(H.province(g));
+  world?.parcels(H.state(g).plots);
+  if(world)world.congestion=H.town(g).traffic;
+}
 const V = {
+  holding: () => `<div class="hd"><h2>${regionName()}</h2>${X}</div>
+    <small>Holding · Dönem ${H.state(g).period+1} · ${Math.ceil(30-H.state(g).clock)} sn</small>`+
+    H.panel(g,holdingPage,tl,atlas,regionName()),
   ihale: () => `<div class="hd"><h2>💼 İhale Merkezi</h2>${X}</div>` + ih.board(g,tl),
   biz() {
-    let next = 0; return `<div class="hd"><h2>İşletmeler</h2>${modes()}${X}</div>` + hedefKarti() + yatirim() + ORDER.map(i => {
+    let next = 0; return `<div class="hd"><h2>İşletmeler</h2>${modes()}${X}</div><button class="btn wide" data-a="holdingPage" data-i="1">Holding · Üretim ve finans</button>` + hedefKarti() + yatirim() + ORDER.map(i => {
       const b = BIZ[i];
       const v = g.lv(i), n = v ? buyN(i) : 1, c = x.biz_cost(i, n), m = x.next_milestone(v), p = v < 10 ? 0 : v < 25 ? 10 : v < 50 ? 25 : v < 100 ? 50 : m - 50; if (!v && next++ > 1) return '';
       return `<div class="row"><button class="ic" data-a="go" data-i="${i}" aria-label="${b.name} göster">${b.icon}${v ? `<span>${v}</span>` : ''}</button><div><b>${b.name}</b><small>${v ? `${tl(x.biz_rev(i) / x.biz_cycle(i))}/sn${g.man(i) ? '' : ', elle topla'}` : b.desc}</small>${v ? `<div class="ms"><u style="width:${(v - p) / (m - p) * 100}%"></u></div>` : ''}</div><div class="act"><button class="btn" data-a="buy" data-i="${i}" data-n="${n}" ${c > g.S[1] ? 'disabled' : ''}>${tl(c)}<small>${v ? '+' + n + ' seviye' : 'Satın al'}</small></button></div></div>`;
@@ -189,6 +217,7 @@ const V = {
   city() {
     const s = x.star_gain(), seg = (a, k, o) => `<div class="mode">${o.map(([v, t]) => `<button data-a="${a}" data-m="${v}" class="${String(k) === String(v) ? 'on' : ''}">${t}</button>`).join('')}</div>`;
     return `<div class="hd"><h2>🌍 Şehrim</h2>${X}</div>
+      <button class="btn wide" data-a="holdingPage" data-i="0">🗺️ ${regionName()} · Harita ve Holding</button>
       <div class="card"><div class="opt" style="flex-wrap:wrap"><span>Konuşmalar</span>${seg('speech',g.meta.speech||'on',[['on','Sesli'],['text','Altyazı'],['off','Kapalı']])}</div></div>${cast()}<div class="card"><div class="stats" style="margin-top:0"><div><small>Toplam seviye</small><b>${g.totalLv()}</b></div><div><small>Bu şehirde</small><b>${tl(g.S[2])}</b></div><div><small>Yıldız</small><b>⭐ ${fmt(g.S[6])}</b></div></div>
       <h3>Yeni şehre yatırım yap</h3><p>${s ? `Şehri devret, ${fmt(s)} yıldız kazan. İşletmeler, müdürler ve araştırmalar sıfırlanır; her yıldız geliri kalıcı olarak %5 artırır.` : `Bu şehirde ${tl(1e11)} kazanınca açılır. Her yıldız geliri kalıcı olarak %5 artırır.`}</p><button class="btn wide gold" data-a="prestige" ${s ? '' : 'disabled'}>${s ? `Devret: +${fmt(s)} ⭐` : 'Henüz hazır değil'}</button></div>
       ${TR.sehir()}<div class="card"><h3>🕌 Cami ve ezan</h3><p>Beş vakit ezanı kendi makamında dinle, şehrinin vakitlerini gör.</p><button class="btn wide" data-a="cami">Camiye git</button></div>
@@ -204,7 +233,19 @@ function draw(force) {
 // Panel yenilenirken dokunuş kaybolmasın diye basılıyken çizim durur
 let held = false; addEventListener('pointerdown', () => { held = true; unlock(); }, true); for (const n of ['pointerup', 'pointercancel']) addEventListener(n, () => setTimeout(() => { held = false; }, 60), true);
 
+$('province').onclick=()=>{holdingPage=0;open('holding');};
 const ACT = {
+  visit:d=>{
+    if(!world)return toast('3B görünüm bu cihazda kullanılamıyor');
+    open(null);
+    if(d.i==='home')world.overview();
+    else world.visit(+d.i);
+  },
+  holdingPage:d=>{holdingPage=+d.i; open('holding');},
+  holdingAct:d=>{
+    if(!H.act(g,d.k,+d.i,+d.j))return toast('Bu işlem şu anda yapılamıyor');
+    g.save();play('tap');mapUpdate();draw(true);
+  },
   takip: d => {
     if (g.meta.takip === +d.i) delete g.meta.takip;
     else g.meta.takip = +d.i;
@@ -244,7 +285,7 @@ const ACT = {
     $('kodF').onchange = async e => { const f = e.target.files[0]; if (f) $('kod').value = (await f.text()).trim(); };
   },
   over: () => { world?.overview(); open(null); },
-  prestige: () => modal(`<div class="e">🌍</div><h2>Şehri devrediyorsun</h2><p>Bitmemiş ihale iptal edilir. Uzmanlıkların korunur. İşletmeler, müdürler ve araştırmalar sıfırlanır. ${fmt(x.star_gain())} yıldız kalıcı olarak senin olur.</p>`, [['Devret', () => { if (x.prestige()) { ih.cancel(g); delete g.meta.takip; delete g.meta.breakEnd; if (g.meta.rk) g.meta.rk.on = false; play('star'); for (const t of world?.towers || []) t.g.visible = false; syncCity(true); g.save(); open(null); world?.overview(); toast(`${TR.yeniIl()} seni bekliyor, patron!`, true); } }, 'gold'], ['Vazgeç', null, 'dark']]),
+  prestige: () => g.meta.holding?.debt ? toast('Önce Holding → Finans bölümünden krediyi kapat.') : modal(`<div class="e">🌍</div><h2>Şehri devrediyorsun</h2><p>Yerel holding, hisseler ve mülkler sıfırlanır. Aile ve eğitim korunur. Bitmemiş ihale iptal edilir. Uzmanlıkların korunur. İşletmeler, müdürler ve araştırmalar sıfırlanır. ${fmt(x.star_gain())} yıldız kalıcı olarak senin olur.</p>`, [['Devret', () => { if (!g.meta.holding?.debt && x.prestige()) { H.transfer(g); mapUpdate(); ih.cancel(g); delete g.meta.takip; delete g.meta.breakEnd; if (g.meta.rk) g.meta.rk.on = false; play('star'); for (const t of world?.towers || []) t.g.visible = false; syncCity(true); g.save(); open(null); world?.overview(); holdingPage=0; open('holding'); toast(`${TR.yeniIl()} seni bekliyor, patron!`, true); } }, 'gold'], ['Vazgeç', null, 'dark']]),
   wipe: () => modal('<div class="e">⚠️</div><h2>Bütün ilerleme silinsin mi?</h2><p>Para, işletmeler ve yıldızlar geri gelmez.</p>', [['Vazgeç', null], ['Sil ve baştan başla', () => { g.wipe(); g.save(); location.reload(); }, 'dark']]),
 };
 $('sheet').addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b && !b.disabled) ACT[b.dataset.a](b.dataset); });
@@ -306,7 +347,14 @@ function hud() {
 // ---------- başlat ----------
 let prev = 0, slow = 0, saveT = 0, gone = 0;
 function frame(t) {
-  requestAnimationFrame(frame); const dt = Math.min(.25, (t - prev) / 1000 || 0); prev = t; x.tick(dt); ihUpdate(ih.advance(g,dt)); evTick(dt); rkTick(dt); ezanTick(dt); TR.tick(dt); slow += dt; saveT += dt; const s = slow > .15;
+  requestAnimationFrame(frame); const dt = Math.min(.25, (t - prev) / 1000 || 0); prev = t; x.tick(dt); if(H.advance(g,dt)){
+    mapUpdate();
+    const h=H.state(g);
+    if(h.missed || (h.staff && h.morale<25) || h.feed[0]?.startsWith('İflas')){
+      toast(h.missed?'Kredi taksiti gecikti · Holding → Finans':h.staff?'Grev başladı · Holding → Üretim':'Holding iflas etti · Finans bölümünü kontrol et',true);
+    }
+    g.save();
+  } ihUpdate(ih.advance(g,dt)); evTick(dt); rkTick(dt); ezanTick(dt); TR.tick(dt); slow += dt; saveT += dt; const s = slow > .15;
   if (world) { giftAt -= dt; if (giftAt < 0 && g.totalLv() > 3) { world.startBalloon(); giftAt = 170; } world.update(dt); drawTags(s); }
   if (s) { slow = 0; hud(); if (!held && $('modal').hidden) draw(); }
   if (saveT > 5) { saveT = 0; g.save(); }
@@ -330,11 +378,12 @@ addEventListener('pagehide', () => g?.save());
     if(e.code==='Space'&&(!e.target.closest('button')||e.target===document.activeElement&&!e.target.matches(':focus-visible'))){e.preventDefault();work()}
   });
   try {
-    const { World } = await import('./world.js?v=31'); const w = new World($('view'), LOTS, k => { $('loadB').style.width = k * 100 + '%'; }); await w.load(); world = w; w.mode = g.meta.sky; w.setTheme(g.meta.tema); w.handlers.thunder = () => play('thunder');
+    const { World } = await import('./world.js?v=35'); const w = new World($('view'), LOTS, k => { $('loadB').style.width = k * 100 + '%'; }); await w.load(); world = w; w.mode = g.meta.sky; w.setTheme(g.meta.tema); w.handlers.thunder = () => play('thunder');
     w.handlers.lot = pick; w.handlers.balloon = gift; w.handlers.empty = () => open(null); w.handlers.cine = () => ACT.cine(); w.handlers.uhFail = () => { g.meta.gfx = 'ultra'; g.save(); toast('Ultra High bu cihaza ağır geldi; Ultra HD ile devam.'); };
     if (!g.meta.uh) { g.meta.uh = 1; if (g.meta.gfx === 'ultra') g.meta.gfx = 'uhigh'; } // en üst ayarı seçmiş olan yeni en üst ayara geçer
     if (g.meta.gfx) w.setQuality(g.meta.gfx); syncCity(false); w.update(.016);
   } catch (e) { console.error(e); world = null; $('tags').hidden = true; toast('3B şehir bu cihazda açılamadı; oyunu listeden oynayabilirsin.'); }
+  mapUpdate();
   evWas = g.S[13] > 0; window.__game = { g, world, syncCity, open, pick, evShow, evOpen, ezanOku, ezanKapat, evApi, olaySec, ACT }; // tarayıcı sınamaları için
   $('load').classList.add('off'); setTimeout(() => $('load').remove(), 600); requestAnimationFrame(frame); hud();
   if (!world) open('biz'); if (g.migrated) toast('Eski kaydın yeni oyuna taşındı', true); welcome(g.away);

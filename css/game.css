@@ -111,3 +111,12 @@ button:focus-visible{outline:3px solid #58b6ff;outline-offset:2px}
 .ih .btn+.btn{margin-top:8px}
 .ih [data-a=ihCancel]{background:#842f42;color:white}
 [data-a=ihale]{margin-bottom:10px;background:linear-gradient(110deg,#143662,#006b65);color:white}
+.holding nav{display:flex;flex-wrap:wrap;gap:5px;margin:10px 0}
+.holding nav button{border-radius:10px;background:#dbe5ec;color:#153145;font-size:13px;padding:9px}
+.holding nav [aria-pressed=true]{background:#0c655e;color:#fff}
+.holding .btn{white-space:normal;max-width:100%;margin:3px 4px 3px 0;font-size:14px}
+.holding .card{overflow-wrap:anywhere}
+#tools #province{background:#11534e;color:#f2ffce}
+#tools{max-width:calc(100% - 24px);flex-wrap:wrap}
+#fallbackAtlas{position:absolute;inset:0;pointer-events:none;background:#123849;display:grid;place-items:center}
+#fallbackAtlas svg{max-height:70vh;max-width:920px}

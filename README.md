@@ -2,7 +2,7 @@
 
 3B şehir kurma ve işletme (tycoon) oyunu. Oyna: https://duygusalbilal-cyber.github.io/patron-ol/
 
-- `engine/economy.cpp`: Oyunun bütün ekonomisi (C++17 → WebAssembly). Fiyat, gelir, müdür, araştırma, çevrimdışı kazanç ve yıldız hesapları burada.
+- `engine/economy.cpp`: Temel işletme ekonomisi (C++17 → WebAssembly). Fiyat, gelir, müdür, araştırma, çevrimdışı kazanç ve yıldız hesapları burada.
 - `engine/test.cpp`: Motorun sınamaları ve ilerleme süresi ölçümü.
 - `engine/textures.cpp`: Asfalt, taş, çim, kum, tuğla, su ve bulut dokularını cihazda üreten C++ kodu.
 - `js/vehicles.js`: Gemiler, arabalar, otobüs ve yayalar.
@@ -22,3 +22,18 @@
 `main` dalına gönderilen her değişiklikte GitHub Actions motoru sınar, derler ve siteyi yayınlar.
 
 Modeller: Quaternius ve Kenney (CC0). Three.js (MIT) `vendor/` içindedir.
+
+## Holding ve il haritası
+
+İl adını seçerek yatırım haritasını aç. İl başına üç arsa vardır. Konut, AVM ve gökdelen farklı sürelerde tamamlanır. 3B inceleme sonrasında il menüsünden merkeze dönebilirsin. Üretim sekmesinde bir çalışan alıp otomatik sevkiyatı açarak ilk satışını yapabilirsin.
+
+- Bir holding dönemi 30 saniye oyun süresidir. Oyun kapalıyken holding taksitleri ve ücretler işlemez.
+- Finans ekranında kredi, kurgu şirket hisseleri, satın almalar ve haberler bulunur. Üç ardışık ödenmemiş taksit yerel iflasa yol açar. Ana oyun ve aile geçmişi korunur.
+- Dünya sekmesinde dış şubeler, lüks varlıklar ve holding büyütme seçenekleri bulunur.
+- Aile yönetimi ve eğitim il değişince korunur. Yerel holding ve yatırımlar sıfırlanır. Devretmeden önce borç kapatılmalıdır.
+
+### Coğrafi veri
+
+[Natural Earth, Admin 1 states and provinces, 1:10m](https://github.com/nvkelso/natural-earth-vector/blob/master/geojson/ne_10m_admin_1_states_provinces.geojson) verileri [kamu malıdır](https://www.naturalearthdata.com/about/terms-of-use/). İl geometrileri plaka koduna göre sıralanır. Boylam için yaklaşık 39° enlem ölçeği kullanılır. Sınırlar oyun için sadeleştirilmiştir. Merkez, yollar, nüfus ve yatırım arsaları simülasyondur. Gerçek sokak veya kadastro verisi kullanılmaz.
+
+Harita oyunun içinde gelir. Yeniden üretmek için Shapely 2 kurulu ortamda `python scripts/iller.py ne_10m_admin_1_states_provinces.geojson` çalıştır. Oyun testleri için `node js/holding.test.mjs`, `node js/ihale.test.mjs` ve `node js/yatirim.test.mjs` kullan.
