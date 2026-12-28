@@ -377,7 +377,7 @@ export class World {
     catch (e) { console.warn('Ultra High açılamadı', e); this.uh?.disable(); this.uh = null; this.setQuality('ultra'); this.handlers.uhFail?.(); }
   }
   resize() { const w = this.canvas.clientWidth || innerWidth, h = this.canvas.clientHeight || innerHeight, uh = this.uh?.on, c = uh ? Math.min(devicePixelRatio || 1, 3) : this.dpr; this.w = w; this.h = h; this.renderer.setPixelRatio(c); this.renderer.setSize(w, h, false); if (uh) { this.dpr = Math.min(this.dpr, this.#uhDpr()); this.uh.size(w, h, c, this.dpr); } this.camera.aspect = w / h; this.camera.fov = w < h ? 30 : 24; this.camera.updateProjectionMatrix(); }
-  focus(i, sheet = true) { this.siteView=false; this.anchor=this.lots[i].sea?this.lotObj[i].group.position:null; this.cam.ttilt = 0; const o = this.lotObj[i], p = o.group.position, d = this.lots[i].sea ? 84 : clamp(38 + o.h * 1.5, 40, 72); this.cam.tdist = d; const off = sheet && this.w < this.h ? d * .15 : 0, a = this.cam.taz; this.cam.tx = p.x + Math.sin(a) * (off - o.h * .2); this.cam.tz = p.z + Math.cos(a) * (off - o.h * .2); this.cam.vx = this.cam.vz = 0; }
+  focus(i, sheet = true) { this.siteView=false; this.anchor=null; this.cam.ttilt = 0; const o = this.lotObj[i], p = o.group.position, d = this.lots[i].sea ? 84 : clamp(38 + o.h * 1.5, 40, 72); this.cam.tdist = d; const off = sheet && this.w < this.h ? d * .15 : 0, a = this.cam.taz; this.cam.tx = p.x + Math.sin(a) * (off - o.h * .2); this.cam.tz = p.z + Math.cos(a) * (off - o.h * .2); this.cam.vx = this.cam.vz = 0; }
   cinema(on) { this.overview(); this.cine = on; this.ct = 0; if (!on) { this.cam.ttilt = 0; this.cam.tdist = 92; } }
   overview() {
     this.anchor=null; this.siteView=false;
@@ -385,14 +385,23 @@ export class World {
   }
   #camera(dt) {
     const c = this.cam; if (!this.drag) { c.tx += c.vx * dt; c.tz += c.vz * dt; const f = Math.exp(-4 * dt); c.vx *= f; c.vz *= f; }
-    // A swipe stays inside the district. Only explicit visits move between districts.
-    const radius=this.anchor?9:24, ax=this.anchor?.x??0, az=this.anchor?.z??0;
-    c.tx=clamp(c.tx,ax-radius,ax+radius);
-    c.tz=clamp(c.tz,az-radius,az+radius);
-    c.tdist = clamp(c.tdist, 36, this.siteView?120:165); c.taz = clamp(c.taz, .32, 1.25);
+    // Follow the city footprint, including the harbour and airport.
+    c.tdist=clamp(c.tdist,27,this.siteView?165:245);
+    const margin=clamp((c.tdist-35)*.06,0,10);
+    if(this.siteView){
+      const r=10+margin;
+      c.tx=clamp(c.tx,this.anchor.x-r,this.anchor.x+r);
+      c.tz=clamp(c.tz,this.anchor.z-r,this.anchor.z+r);
+    }else{
+      const east=clamp(1-Math.max(0,Math.abs(c.tz+13)-13)/22,0,1);
+      c.tx=clamp(c.tx,-33-margin,33+margin+28*east);
+      c.tz=clamp(c.tz,-40-margin,76+margin-Math.max(0,c.tx-32)*1.2);
+    }
+    // Keep continuous rotation across the ±π seam and take the short way home.
+    c.az=c.taz+Math.atan2(Math.sin(c.az-c.taz),Math.cos(c.az-c.taz));
     if (this.cine) { this.ct += dt; const s = this.ct; c.taz = .78 + Math.sin(s * .11) * .44; c.tdist = 62 + Math.sin(s * .17) * 14; c.tx = Math.sin(s * .07) * 12; c.tz = Math.cos(s * .09) * 14; c.ttilt = -.5 + Math.sin(s * .13) * .07; }
-    c.ttilt = clamp(c.ttilt, this.cine?-.56:-.15, .5); c.tilt = lerp(c.tilt, c.ttilt, 1 - Math.exp(-(this.cine ? 1.6 : 8) * dt));
-    const k = 1 - Math.exp(-(this.cine ? 1.6 : 9) * dt); c.x = lerp(c.x, c.tx, k); c.z = lerp(c.z, c.tz, k); c.dist = lerp(c.dist, c.tdist, k); c.az = lerp(c.az, c.taz, k);
+    c.ttilt = clamp(c.ttilt, this.cine?-.56:-.23, .65); c.tilt = lerp(c.tilt, c.ttilt, 1 - Math.exp(-(this.cine ? 1.6 : 8) * dt));
+    const k = 1 - Math.exp(-(this.cine ? 1.6 : this.drag ? 23 : 10) * dt); c.x = lerp(c.x, c.tx, k); c.z = lerp(c.z, c.tz, k); c.dist = lerp(c.dist, c.tdist, k); c.az = lerp(c.az, c.taz, k);
     const el = clamp(lerp(.52, .72, clamp((c.dist - 30) / 110, 0, 1)) + c.tilt, .1, 1.25), ch = Math.cos(el) * c.dist; this.camera.position.set(c.x + Math.sin(c.az) * ch, Math.sin(el) * c.dist, c.z + Math.cos(c.az) * ch); this.camera.lookAt(c.x, 1.5 + Math.max(0, -c.tilt) * c.dist * .2, c.z); this.camera.updateMatrixWorld();
     this.camera.near = Math.max(2, c.dist * (this.cine || c.tilt < -.1 ? .08 : .25)); this.camera.far = 3400; this.camera.updateProjectionMatrix(); this.scene.fog.near = c.dist + 70; this.scene.fog.far = c.dist + 1050;
   }
@@ -405,7 +414,7 @@ export class World {
       const p = pt.get(e.pointerId); if (!p) return; const c = this.cam;
       if (pt.size === 1) { this.#ground(p.x, p.y, A); this.#ground(e.offsetX, e.offsetY, B); const dx = A.x - B.x, dz = A.z - B.z; moved += Math.hypot(e.offsetX - p.x, e.offsetY - p.y); if (moved > 7) { c.tx += dx; c.tz += dz;  const dt = Math.max(.008, (e.timeStamp - last) / 1000); c.vx = lerp(c.vx, clamp(dx / dt, -60, 60), .35); c.vz = lerp(c.vz, clamp(dz / dt, -60, 60), .35); } last = e.timeStamp; }
       p.x = e.offsetX; p.y = e.offsetY;
-      if (pt.size === 2 && g) { const n = two(); c.tdist *= g.d / Math.max(20, n.d); let da = n.a - g.a; if (da > Math.PI) da -= 2 * Math.PI; if (da < -Math.PI) da += 2 * Math.PI; c.taz += da; c.ttilt += (n.y - g.y) * .0045; g = n; }
+      if (pt.size === 2 && g) { const n = two(); c.tdist *= Math.max(20,g.d) / Math.max(20, n.d); let da = n.a - g.a; if (da > Math.PI) da -= 2 * Math.PI; if (da < -Math.PI) da += 2 * Math.PI; c.taz += da; c.ttilt += (n.y - g.y) * .0045; g = n; }
     });
     const up = e => { if (!pt.has(e.pointerId)) return; pt.delete(e.pointerId); g = null; if (!pt.size) { this.drag = false; if (e.timeStamp - last > 80) this.cam.vx = this.cam.vz = 0; if (e.type === 'pointerup' && moved < 9 && e.timeStamp - start < 600) this.#tap(e.offsetX, e.offsetY); } };
     el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);

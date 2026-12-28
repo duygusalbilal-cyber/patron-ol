@@ -303,7 +303,7 @@ function drawTags(slow) {
   const occupied=[];
   const priority=i=>i>=NB?1:g.pend(i)>0?4:g.lv(i)?3:x.biz_cost(i,1)<=g.S[1]?2:0;
   const order=LOTS.map((_,i)=>i).sort((i,j)=>priority(j)-priority(i));
-  $('centerCity').hidden=!(world.anchor || Math.hypot(world.cam.tx,world.cam.tz)>10 || Math.abs(world.cam.ttilt)>.1 || world.cam.tdist<65);
+  $('centerCity').hidden=!(world.anchor || Math.hypot(world.cam.tx,world.cam.tz)>10 || Math.abs(world.cam.ttilt)>.1 || world.cam.tdist<65 || world.cam.tdist>165 || Math.abs(Math.sin((world.cam.taz-Math.PI/4)/2))>.2);
   order.forEach(i => {
     const l=LOTS[i],q=tags[i],p=world.lotScreen(i);
     const hide=world.siteView || p.clipped || p.x<12 || p.x>world.w-12 || p.y<70 || p.y>world.h-85;
@@ -392,7 +392,7 @@ addEventListener('pagehide', () => g?.save());
     if(e.code==='Space'&&(!e.target.closest('button')||e.target===document.activeElement&&!e.target.matches(':focus-visible'))){e.preventDefault();work()}
   });
   try {
-    const { World } = await import('./world.js?v=36'); const w = new World($('view'), LOTS, k => { $('loadB').style.width = k * 100 + '%'; }); await w.load(); world = w; w.mode = g.meta.sky; w.setTheme(g.meta.tema); w.handlers.thunder = () => play('thunder');
+    const { World } = await import('./world.js?v=37'); const w = new World($('view'), LOTS, k => { $('loadB').style.width = k * 100 + '%'; }); await w.load(); world = w; w.mode = g.meta.sky; w.setTheme(g.meta.tema); w.handlers.thunder = () => play('thunder');
     w.handlers.lot = pick; w.handlers.balloon = gift; w.handlers.empty = () => open(null); w.handlers.cine = () => ACT.cine(); w.handlers.uhFail = () => { g.meta.gfx = 'ultra'; g.save(); toast('Ultra High bu cihaza ağır geldi; Ultra HD ile devam.'); };
     if (!g.meta.uh) { g.meta.uh = 1; if (g.meta.gfx === 'ultra') g.meta.gfx = 'uhigh'; } // en üst ayarı seçmiş olan yeni en üst ayara geçer
     if (g.meta.gfx) w.setQuality(g.meta.gfx); syncCity(false); w.update(.016);
