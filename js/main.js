@@ -1,5 +1,5 @@
 // Oyun akışı: motor (C++) ↔ şehir (three.js) ↔ arayüz
-import {phone} from './telefon.js?v=40';
+import {phone} from './telefon.js?v=41';
 let sim;
 import {cast,setupVoice,speak,stopVoice} from './replik.js?v=39';
 import { deniz, icon } from './deniz.js?v=39';
@@ -394,7 +394,7 @@ addEventListener('pagehide', () => g?.save());
     if(e.code==='Space'&&(!e.target.closest('button')||e.target===document.activeElement&&!e.target.matches(':focus-visible'))){e.preventDefault();work()}
   });
   try {
-    const { World } = await import('./world.js?v=40'); const w = new World($('view'), LOTS, k => { $('loadB').style.width = k * 100 + '%'; }); await w.load(); world = w; w.mode = g.meta.sky; w.setTheme(g.meta.tema); w.handlers.thunder = () => play('thunder');
+    const { World } = await import('./world.js?v=41'); const w = new World($('view'), LOTS, k => { $('loadB').style.width = k * 100 + '%'; }); await w.load(); world = w; w.mode = g.meta.sky; w.setTheme(g.meta.tema); w.handlers.thunder = () => play('thunder');
     w.handlers.lot = pick; w.handlers.balloon = gift; w.handlers.empty = () => open(null); w.handlers.cine = () => ACT.cine(); w.handlers.uhFail = () => { g.meta.gfx = 'ultra'; g.save(); toast('Ultra High bu cihaza ağır geldi; Ultra HD ile devam.'); };
     if (!g.meta.uh) { g.meta.uh = 1; if (g.meta.gfx === 'ultra') g.meta.gfx = 'uhigh'; } // en üst ayarı seçmiş olan yeni en üst ayara geçer
     if (g.meta.gfx) w.setQuality(g.meta.gfx); syncCity(false); w.update(.016);

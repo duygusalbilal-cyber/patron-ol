@@ -374,15 +374,21 @@ export class World {
         const shop=this.lotObj[i%6].group.position;
         const shopping=t>.47&&t<.68&&this.lotObj[i%6].kind!=='arsa';
         const tx=shopping?shop.x:t<.22||t>.69?home:work;
-        const tz=shopping?shop.z+5.1:t<.22||t>.69?36.6:5.1;
+        const tz=shopping?shop.z+5.1:t<.22||t>.69?36.6:1.05;
         w.px??=home;w.pz??=36.6;
         const lane=6.3+Math.round((w.px-6.3)/12.6)*12.6;
-        const step=.72*dt, horizontal=Math.abs(w.pz-tz)<.01;
+        const step=1.12*dt, horizontal=Math.abs(w.pz-tz)<.01;
         const dx=horizontal?tx-w.px:lane-w.px;
         const vx=clamp(dx,-step,step),vz=Math.abs(dx)<.01?clamp(tz-w.pz,-step,step):0;
         w.px+=vx;w.pz+=vz;o.x=w.px+(i%4)*.12;o.z=w.pz+(i%3)*.1;o.dx=vx*Math.sign(w.v);o.dz=vz*Math.sign(w.v);
         if(!vx&&!vz){w.s-=w.v*dt;if(shopping&&w.paid!==this.tripDay){w.paid=this.tripDay;this.purchase?.(i%6)}}
       }
+       // İş bırakma sırasında çalışanlar holdingin önündeki kaldırımda toplanır.
+       if(i<24 && this.protest && i<this.protest.count){
+         o.x=this.protest.x+(i%6-2.5)*.52;
+         o.z=this.protest.z+Math.floor(i/6)*.33;
+         o.dx=.12*Math.sin(i+this.time);o.dz=Math.sign(w.v);
+       }
        // Mahallede sabit karşılaşma noktaları
        if(this.walking && i>=24 && i<29){
          o.x=i===24?5.84:6.3+(i%2?.63:-.63);

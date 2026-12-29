@@ -52,16 +52,20 @@ export function street(w,C,toast,speak,g){
  box(room,0x1f344d,0,.39,-.59,.6,.68,.32);
  const crane=group(),arm=group(crane);crane.visible=false;
  box(crane,0xffa523,0,5,0,.3,10,.3);box(arm,0xffbb24,2,10,0,8,.28,.3);
- box(arm,0x354152,5,8.7,0,.04,2.6,.04);box(arm,0xf68525,5,7.4,0,1,.5,.6);
+ const cable=box(arm,0x354152,5,8.7,0,.04,2.6,.04);const loadBox=box(arm,0xf68525,5,7.4,0,1,.5,.6);
  const truck=car('van',0xffc628);
  const flag=box(crane,0xd32b31,.66,10.75,0,1.32,.75,.05);
  const ad=document.createElement('canvas');ad.width=512;ad.height=128;
  const ctx=ad.getContext('2d'),texture=new T.CanvasTexture(ad);texture.colorSpace=T.SRGBColorSpace;
+ const rally=group();
+ const banner=new T.Mesh(new T.PlaneGeometry(3.3,.72),new T.MeshBasicMaterial({map:texture,side:T.DoubleSide}));
+ rally.add(banner);banner.position.y=1.34;
+ for(const side of [-1,1])box(rally,0x7c5125,side*1.52,.88,0,.045,1.68,.045);
  const sign=new T.Mesh(new T.PlaneGeometry(3.4,.85),new T.MeshBasicMaterial({map:texture,side:T.DoubleSide}));scene.add(sign);sign.position.set(2.1,1.55,4.83);
  box(scene,0x282c3a,2.1,.68,4.78,.085,1.36,.085);
  let signText='';
  function updateSign(){
-  const name=C.strike()?'GREV VAR':Math.floor(w.time/7)%2?s.brand.toLocaleUpperCase('tr')+'  •  '+s.rep+'/100':'PATRON OL  /  '+s.day+'. GÜN';
+  const name=C.strike()?(s.arrears?'MAAŞIMIZI İSTİYORUZ':'GREV VAR'):Math.floor(w.time/7)%2?s.brand.toLocaleUpperCase('tr')+'  •  '+s.rep+'/100':'PATRON OL  /  '+s.day+'. GÜN';
   if(name===signText)return;signText=name;
   ctx.fillStyle=C.strike()?'#ac2933':'#073249';ctx.fillRect(0,0,512,128);ctx.fillStyle='#f1d890';ctx.fillRect(0,114,512,7);
   ctx.font='bold 48px system-ui';ctx.textAlign='center';ctx.fillText(name,256,80,480);texture.needsUpdate=true
@@ -101,6 +105,13 @@ export function street(w,C,toast,speak,g){
  const tmp=new T.Matrix4();
  function update(dt){
   const time=w.time,rain=w.weather.r;updateSign();
+  rally.visible=C.strike();
+  if(rally.visible){
+   const p=w.lotObj[9].group.position;
+   w.protest={x:p.x,z:p.z+5.12,count:Math.min(18,5+s.team.length*2)};
+   rally.position.set(p.x,.1,p.z+5.69);
+   banner.position.y=1.34+Math.sin(time*3)*.05;
+  }else w.protest=null;
   snow=Math.min(.85,Math.max(0,snow+dt*(w.weather.s>.2?.035:-.06)));
   wet.visible=rain+snow>.03;wet.material.opacity=Math.max(rain*.5,snow);wet.material.color.set(snow>.05?0xffffff:0x7ea3c5);
   parasol.visible=rain>.1;
@@ -114,7 +125,11 @@ export function street(w,C,toast,speak,g){
   const a=w.cars[0];a.block=crash>time;
   teams.forEach((t,i)=>{t.visible=a.block;if(t.visible){t.position.set(a.x-a.dx*(2+i*2+Math.max(0,crash-time-12)),.04,a.z-a.dz*(2+i*2+Math.max(0,crash-time-12)));t.rotation.y=Math.atan2(a.dx,a.dz);t.light.material.emissive.set(Math.sin(time*14)>0?0x225aff:0xff2222)}});
   crane.visible=truck.visible=time<buildEnd;
-  if(crane.visible){arm.rotation.y=time*.43;flag.rotation.y=Math.sin(time*5)*.42;truck.position.set(crane.position.x,.03,crane.position.z+2+Math.sin(time)*2)}
+  if(crane.visible){const phase=(12-buildEnd+time)/12;
+   const drop=1.6+6.3*Math.pow(Math.cos(phase*Math.PI*2),4);
+   cable.scale.y=drop;cable.position.y=10-drop/2;loadBox.position.y=10-drop-.26;
+   arm.rotation.y=Math.PI*.5*(1-Math.cos(phase*Math.PI*2));
+   flag.rotation.y=Math.sin(time*5)*.42;truck.position.set(crane.position.x,.03,crane.position.z+2+Math.sin(time)*2)}
   ambient(mode,v,rain,a.block,Math.abs(x)>24||Math.abs(z)>30);
   if(!mode)return;
   if(mode!=='walk'&&time>chatter){chatter=time+18;speak(rain>.3||snow>.1?'yagis':mode==='office'?'cay':mode==='drive'?'taksi':'sokak')}
@@ -179,5 +194,15 @@ export function street(w,C,toast,speak,g){
  }
  w.afterView=update;
  w.afterDraw=()=>{if(photoNext){photoNext=false;const link=document.createElement('a');link.download='Patron-'+Date.now()+'.jpg';link.href=w.canvas.toDataURL('image/jpeg',.94);link.click()}};
- return {start,stop,photo,get active(){return !!mode},build(i){const p=w.lotObj[i].group.position;crane.position.set(p.x-4,.1,p.z-3);buildEnd=w.time+12;w.dust(i);speak('usta')}};
+ return {start,stop,photo,
+ get incident(){return Math.max(0,Math.ceil(crash-w.time))},
+ assist(){
+  if(crash-w.time<=3)return 'Yol açılıyor.';
+  if(!g.x.spend(75))return 'Kasada yeterli para yok.';
+  crash=w.time+3;C.rep(3);s.district.rescues++;s.district.spent+=75;
+  C.log('news','Belediye ve şirket ekipleri yolu birlikte açtı.');
+  C.log('feed','@taksici • Çekici yetişti, yolcular işe geç kalmayacak.');
+  return 'Çekici yolda. İtibar +3'
+ },
+ get active(){return !!mode},build(i){const p=w.lotObj[i].group.position;crane.position.set(p.x-4,.1,p.z-3);buildEnd=w.time+12;w.dust(i);speak('usta')}};
 }
