@@ -1,0 +1,21 @@
+#phone{background:radial-gradient(ellipse at top right,#24566c,#0d213a 48%,#081528);border:3px solid #356074}
+#phone .gridApps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px}
+#phone .gridApps button{font-size:11px;min-width:0;letter-spacing:-.2px;background:#142c47;border:1px solid #83b7cf26;padding:6px 0;border-radius:15px}
+#phone .gridApps button:nth-child(5n+1){background:#144857}
+#phone .gridApps button:nth-child(5n+3){background:#373862}
+#phone .gridApps i{display:block;font-size:25px;margin:4px}
+#phone .hero50,#phone .panorama{background:linear-gradient(115deg,#11556a,#11364f 60%,#19304f);border-radius:19px;padding:17px;border:1px solid #a1f7e22e;color:#cceded}
+.hero50 small{font-size:11px;font-weight:bold;letter-spacing:1.6px;color:#62ead7}
+.hero50 h2{color:white;margin:7px 0;font-size:24px}
+.stat50{display:flex;gap:8px;align-items:center;margin:5px 0}.stat50 meter{flex:1;height:14px}
+.red50,#live50 b{background:#c8243b;color:white;border-radius:7px;padding:5px}
+#live50:not([hidden]){position:fixed;z-index:99;bottom:6vh;width:min(94vw,850px);left:50%;transform:translateX(-50%);background:#091f39ed;color:white;display:flex;gap:12px;padding:14px;align-items:center;border-bottom:4px solid #d92947}
+#live50 b{font-size:12px;min-width:80px}#live50 span{flex:1;font-weight:bold;font-size:clamp(14px,2vw,22px)}
+#live50 button{padding:12px;border-radius:12px}
+.tv50 :is(#tools,#mission,#hud,#bar,#tags,nav,#sheet){display:none!important}
+#pad #park50{display:none}.driving #pad #park50{display:block;position:absolute;bottom:calc(100dvh - 140px - var(--sb));left:16px;padding:10px;border-radius:12px;background:#073449df;color:white;pointer-events:auto}
+#apps progress{accent-color:#20c9ae}
+
+.radar50{background:repeating-linear-gradient(90deg,#b5ffdc0c 0 1px,transparent 1px 14px),#0b303c;border-radius:14px;display:flex;align-items:center;padding:10px 18px;gap:18px;color:#bcffec}
+.radar50 i{background:repeating-radial-gradient(transparent 0 8px,#8fdab948 8px 9px),conic-gradient(#23bf9f,transparent 35%);border:1px solid #66ffd5;border-radius:50%;width:57px;height:57px;animation:sweep50 3s linear infinite}
+@keyframes sweep50{to{transform:rotate(360deg)}}

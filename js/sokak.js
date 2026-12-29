@@ -1,4 +1,5 @@
-import {foot} from './yaya.js';
+import {Builder} from './build.js?v=31';
+import {foot} from './yaya.js?v=50';
 import {controls} from './surus.js';
 import {ambient} from './sound.js?v=35';
 import * as T from 'three';
@@ -29,8 +30,34 @@ export function street(w,C,toast,speak,g){
  scene.add(headlight,headlight.target);
  const shadow=new T.Mesh(new T.PlaneGeometry(1,1).rotateX(-Math.PI/2),new T.MeshBasicMaterial({transparent:true,map:w.radial,opacity:.69,color:0x0c1324,depthWrite:false}));
  scene.add(shadow);shadow.visible=false;
- const auto=[car('sedan',0xfb9731),car('suv',0x162535)];
- for(const car of auto){
+ const auto=[car('sedan',0xfb9731),car('suv',0x198e98),car('sedan',0x171c28),car('van',0xd85a36),car('van',0x307391),car('hatch',0xae392f),car('mini',0x448739)];
+ function custom(tractor){
+  const b=new Builder(5),black=0x19212a,frame=tractor?0x388b4c:0xbc3027;
+  if(tractor){
+   b.box(.77,.35,1.32,frame,0,.28,0).box(.66,.35,.76,frame,0,.62,.35).box(.75,.13,.81,0xffdd36,0,1.45,-.32);
+   for(const x of [-.33,.33])for(const z of [-.68,.04])b.box(.05,.88,.05,black,x,.6,z);
+   b.cyl(.04,.05,.62,black,.22,.95,.52).box(.43,.38,.16,black,0,.72,-.57);
+   for(const d of [-1,1])for(const j of [-1,1]){
+    const r=j<0?.43:.26;b.pipe(r,.25,black,d*.48,r,j*.58,'x',20).pipe(r*.58,.26,0xe4ba42,d*.48,r,j*.58,'x',18)
+   }
+  }else{
+   for(const z of [-.52,.52])b.torus(.177,.052,black,0,.21,z,0,Math.PI/2).pipe(.102,.1,0xbbc4cf,0,.21,z,'x',12);
+   b.box(.18,.23,.92,frame,0,.3,0).box(.21,.09,.53,black,0,.53,-.17).ball(.14,frame,0,.6,.2);
+   b.cyl(.034,.034,.56,black,0,.2,.52).pipe(.032,.52,black,0,.74,.52,'x');
+   b.ball(.17,0x233853,0,.87,0,1.8).ball(.145,0xffb02f,0,1.21,.06).box(.24,.082,.1,black,0,1.22,.15);
+   for(const d of [-1,1])b.box(.1,.36,.15,black,d*.17,.36,.04).box(.085,.09,.54,0x233853,d*.16,.83,.23)
+  }
+  const m=w.model(b.finish());m.visible=false;scene.add(m);return m
+ }
+ auto[5]=custom(false);auto[6]=custom(true);
+
+ box(auto[3],0xd6dfe9,0,.58,-1.68,.88,1.2,2.25);
+ box(auto[4],0x556474,0,.5,-.76,.9,.75,1.1);
+ const convoy=[car('suv',0x162535),car('suv',0x162535)];
+ const park=document.createElement('button');park.id='park50';park.dataset.k='KeyP';park.textContent='Park';pad.append(park);
+ let parking=false;
+
+ for(const car of auto.slice(0,5)){
   const rear=box(car,0x1e2737,0,.22,-.753,.28,.08,.022);
   for(const side of [-1,1]){
    const lamp=box(car,0xff1a0a,.217*side,.24,-.68,.117,.034,.028);
@@ -76,11 +103,13 @@ export function street(w,C,toast,speak,g){
  let mode='',x=5.8,z=5,angle=Math.PI,v=0,phase=0,first=false,dest,buildEnd=0,crash=0,next=55,photoNext=false,chatter=0,snow=0;
  const free=(a,b)=>Math.abs(a)<31.8&&Math.abs(b)<37.9&&(Math.abs(a-Math.round(a/12.6)*12.6)>4.9||Math.abs(b-Math.round(b/12.6)*12.6)<1.4);
  function stop(){
-  face.visible=false;f.enable(false);mode='';w.driver=null;keys.clear();document.body.classList.remove('explore','driving');pad.hidden=true;headlight.intensity=0;shadow.visible=hero.visible=room.visible=false;auto.forEach(a=>a.visible=false);w.resize();w.overview();
+  face.visible=false;f.enable(false);mode='';w.driver=w.walker=null;parking=false;convoy.forEach(m=>m.visible=false);keys.clear();document.body.classList.remove('explore','driving');pad.hidden=true;headlight.intensity=0;shadow.visible=hero.visible=room.visible=false;auto.forEach(a=>a.visible=false);w.resize();w.overview();
  }
  function start(k,i){
-  ctrl.reset();document.body.classList.toggle('driving',k==='drive');
+  const gps=k==='gps';if(gps)k='drive';
+  w.overview();ctrl.reset();document.body.classList.toggle('driving',k==='drive');
   mode=k==='nav'?'walk':k;f.enable(mode==='walk');phase=0;v=0;first=false;x=6.3;z=5;angle=Math.PI;dest=null;
+  if(gps){const p=w.lotObj[i].group.position;dest={x:p.x,z:p.z+5,n:w.lots[i].name}}
   if(k==='nav'){const p=w.lotObj[i].group.position;dest={x:p.x,z:p.z+5.45,n:w.lots[i].name};if(s.items[6]){x=dest.x;z=dest.z}}
   document.body.classList.add('explore');pad.hidden=false;
   room.visible=k==='office';room.position.copy(w.lotObj[9].group.position);room.position.y+=w.lotObj[9].h+.3;
@@ -92,7 +121,7 @@ export function street(w,C,toast,speak,g){
   if(mode!=='walk')speak(k==='office'?'ofis':k==='drive'?'taksi':k==='boat'?'sail':'sokak');
  }
  function photo(){photoNext=true}
- function key(k){if(mode==='walk'&&f.key(k))return;if(k==='assist')return ctrl.switchMode(angle);if(k==='Escape')stop();else if(k==='KeyV')first=!first;else if(k==='photo')photo();else keys.add(k)}
+ function key(k){if(k==='KeyP'&&mode==='drive'){parking=true;return}if(mode==='walk'&&f.key(k))return;if(k==='assist')return ctrl.switchMode(angle);if(k==='Escape')stop();else if(k==='KeyV')first=!first;else if(k==='photo')photo();else keys.add(k)}
  addEventListener('keydown',e=>{if(mode&&!e.repeat){if(e.code==='Space')e.preventDefault();key(e.code)}});
  addEventListener('keyup',e=>keys.delete(e.code));addEventListener('blur',()=>keys.clear());
  pad.onpointerdown=e=>{const b=e.target.closest('button');if(b){b.setPointerCapture(e.pointerId);key(b.dataset.k)}};
@@ -122,13 +151,19 @@ export function street(w,C,toast,speak,g){
   if(walking)angle+=f.tick(dt);
   const sprint=walking&&(f.run||held('ShiftLeft','ShiftRight'));
   const side=walking?f.side+held('KeyZ','KeyZ')*-1+held('KeyX','KeyX'):0;
-  const speed=sprint?3.75:1.85;
+  const sim=g.meta.ulke,ev=sim.selected===1?'battery':'fuel';
+  const speed=sprint&&sim.energy>5&&sim.food&&sim.water?3.75:1.85;
+  if(sprint)sim.energy=Math.max(0,sim.energy-dt*.15);
+  if(drive&&(held('KeyW','ArrowUp')||held('KeyS','ArrowDown')))parking=false;
   if(f.talking)v=0;
   if(!drive)angle+=(held('KeyA','ArrowLeft')-held('KeyD','ArrowRight'))*dt*(drive?1.6:2.3);
-  const throttle=f.talking?0:T.MathUtils.clamp(held('KeyW','ArrowUp')-held('KeyS','ArrowDown')+(walking?f.forward:0),-1,1);
-  v+=(throttle*(drive?8:drone?18:speed)-v)*Math.min(1,dt*(drive?3:9));
+  const throttle=f.talking||parking||drive&&(sim[ev]<=0||sim.damage>=100)?0:T.MathUtils.clamp(held('KeyW','ArrowUp')-held('KeyS','ArrowDown')+(walking?f.forward:0),-1,1);
+  v+=(throttle*(drive?[8,10,9,5,6,11,4][sim.selected]:drone?18:speed)-v)*Math.min(1,dt*(drive?parking?8:snow>.08&&!sim.chain?1:rain>.2?1.8:3:9));
   let dx=Math.sin(angle),dz=Math.cos(angle);if(drive){
-   [x,z,angle,v]=ctrl.move(dt,x,z,angle,v,held('KeyA','ArrowLeft')-held('KeyD','ArrowRight'),free)
+   sim[ev]=Math.max(0,sim[ev]-Math.abs(v)*dt*.13);
+   if(Math.abs(v)>4&&w.cars.some(a=>Math.hypot(a.x-x,a.z-z)<.6)){sim.damage=Math.min(100,sim.damage+8);v=0}
+   if(parking&&Math.abs(v)<.2){v=0;const xx=6.3+12.6*Math.round((x-6.3)/12.6),zz=12.6*Math.round(z/12.6);if(Math.abs(x-xx)<Math.abs(z-zz))x+=(xx+.88-x)*Math.min(1,dt*5);else z+=(zz+.88-z)*Math.min(1,dt*5)}
+   if(!parking)[x,z,angle,v]=ctrl.move(dt,x,z,angle,v,held('KeyA','ArrowLeft')-held('KeyD','ArrowRight'),free)
   }else{
   const lateral=side*speed,scale=Math.max(1,Math.hypot(v,lateral)/(drone?18:speed));
   const vx=(v*dx-lateral*dz)*dt/scale,vz=(v*dz+lateral*dx)*dt/scale;
@@ -143,7 +178,9 @@ export function street(w,C,toast,speak,g){
    o.position.set(x-i*.55,.11+air,z+i*.55);
    o.rotation.set(air?-.12:sprint&&moving>.1?.11:0,angle-(side?Math.atan2(side*speed,Math.max(.01,v)):0),0,'YXZ');
    o.scale.set(1,1-(i?0:.14*f.land)-air*.1,1);o.updateMatrix();avatar.set(i,o.matrix,air?1.25:phase)}avatar.done();
-  w.driver=drive?{x,z,dx,dz}:null;const car=auto[+!!s.items[12]];car.visible=drive&&!first;car.position.set(x,.04,z);car.rotation.y=angle;
+  w.driver=drive?{x,z,dx,dz}:null;w.walker=walking?{x,z,dx,dz}:null;
+  convoy.forEach((m,j)=>{m.visible=drive&&sim.selected===2;const a=(j+1)*2.8;m.position.set(x-dx*a,.04,z-dz*a);m.rotation.y=angle});
+  const car=auto[sim.selected||(!sim.explicit&&s.items[12]?2:0)];car.visible=drive&&!first;car.position.set(x,.04,z);car.rotation.y=angle;
   shadow.material.opacity=.69-f.height*.6;shadow.visible=drive||hero.visible;shadow.position.set(x,.039,z);shadow.rotation.y=angle;shadow.scale.set(drive?1.5:.56,1,drive?2.8:.55);
   headlight.position.set(x+dx*.77,.43,z+dz*.77);headlight.target.position.set(x+dx*5,0,z+dz*5);
   headlight.intensity=drive?(w.night*23+rain*8):0;
@@ -175,9 +212,11 @@ export function street(w,C,toast,speak,g){
   if(mode==='office'){const p=room.position;cam.position.set(p.x,p.y+1.12,p.z-1.9);cam.lookAt(p.x+Math.sin(angle)*2,p.y+.5,p.z+2)}
   if(mode==='boat'){const p=w.boats[1].g.position;cam.position.set(p.x*1.16,mode==='jet'?50:7,p.z*1.16);cam.lookAt(p.x,0,p.z)}
   cam.updateProjectionMatrix();cam.updateMatrixWorld();if(walking)f.project();
-  $('route').textContent=dest?dest.n+' • '+Math.round(Math.hypot(x-dest.x,z-dest.z)*3)+' m • '+(Math.abs(x-dest.x)>1?(x>dest.x?'Batı':'Doğu'):Math.abs(z-dest.z)<1?'Vardın':z>dest.z?'Kuzey':'Güney'):drive?Math.round(Math.abs(v)*10)+' km/sa':s.name+(s.items[10]?' • Gün '+s.day:'');
+  $('route').textContent=dest?dest.n+' • '+Math.round(Math.hypot(x-dest.x,z-dest.z)*3)+' m • '+(Math.abs(x-dest.x)>1?(x>dest.x?'Batı':'Doğu'):Math.abs(z-dest.z)<1?'Vardın':z>dest.z?'Kuzey':'Güney'):drive?Math.round(Math.abs(v)*10)+' km/sa • %'+Math.ceil(sim[ev])+' • Hasar '+sim.damage:s.name+(s.items[10]?' • Gün '+s.day:'');
  }
  w.afterView=update;
- w.afterDraw=()=>{if(photoNext){photoNext=false;const link=document.createElement('a');link.download='Patron-'+Date.now()+'.jpg';link.href=w.canvas.toDataURL('image/jpeg',.94);link.click()}};
- return {start,stop,photo,get active(){return !!mode},build(i){const p=w.lotObj[i].group.position;crane.position.set(p.x-4,.1,p.z-3);buildEnd=w.time+12;w.dust(i);speak('usta')}};
+ w.afterDraw=()=>{if(photoNext){photoNext=false;const snap=document.createElement('canvas');snap.width=320;snap.height=Math.round(320*w.canvas.height/w.canvas.width);snap.getContext('2d').drawImage(w.canvas,0,0,snap.width,snap.height);
+ try{const photos=JSON.parse(localStorage.getItem('patron50photos')||'[]');photos.unshift(snap.toDataURL('image/jpeg',.72));localStorage.setItem('patron50photos',JSON.stringify(photos.slice(0,6)))}catch{}
+ const link=document.createElement('a');link.download='Patron-'+Date.now()+'.jpg';link.href=w.canvas.toDataURL('image/jpeg',.94);link.click()}};
+ return {start,stop,photo,get active(){return !!mode},build(i){const p=w.lotObj[i].group.position;crane.position.set(p.x-4,.1,p.z-3);buildEnd=w.time+30;g.meta.ulke.sites[i]={left:30};w.dust(i);speak('usta')}};
 }

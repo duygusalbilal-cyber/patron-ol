@@ -1,6 +1,7 @@
 import * as T from 'three';
 import {sohbet} from './sohbet.js';
-import {speak,stopVoice} from './replik.js?v=39';
+import {speak,stopVoice} from './replik.js?v=50';
+import {voices} from './ses50.js';
 const roles=[
  ['Mahalleli','sokak0','Mahallede ne var?','sokak1','Nasıl buluyorsun burayı?','sokak3'],
  ['Çaycı','cay1','Yanında simit var mı?','cay7','Hesabı kim ödüyor?','cay8'],
@@ -54,7 +55,7 @@ export function foot(w,C,g,keys){
   const {id}=person;
   const role=roles[id%roles.length];
   talk.querySelector('b').textContent=name(id)+' • '+role[0]+'  ♥ '+(friends[id]?.level||0);
-  talk.querySelector('p').textContent=sohbet[line][1];
+  talk.querySelector('p').textContent=(sohbet[line]||voices[line])[1];
   const actions=talk.querySelector('div');actions.replaceChildren();
   for(const [key,label] of answers){
    const b=document.createElement('button');b.dataset.reply=key;b.textContent=label;actions.append(b);
@@ -65,7 +66,9 @@ export function foot(w,C,g,keys){
   const {id}=person,r=roles[id%roles.length],options=[['a',r[2]],['b',r[4]]];
   if(w.weather.r>.15||w.weather.s>.15)options.push(['rain','Havaya ne diyorsun?']);
   if(friends[id]?.day!==C.s.day)options.push(['tea','Çay ısmarla • ₺10']);
-  render(r[1],options);
+  const region=g.S[11]%81;
+  const local=region===0?'vnext8':[52,60,54,51].includes(region)?'vnext9':r[1];
+  render(C.s.arrears?'vnext2':C.s.rep>70||friends[id]?'vnext7':id%5===3?'vnext0':id%5===2?'vnext1':local,options);
  }
  function begin(){
   if(!active||person||!target||f.height>0)return;

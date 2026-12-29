@@ -55,7 +55,7 @@ test('günlük karar ve dosya sınırları',()=>{
 });
 
 import {campaign,chapters} from './harekat.js';
-test('yedi üs, devam eden kayıt, 12 bölüm, tek seferlik ödül',()=>{
+test('yedi üs, devam eden kayıt, 100 bölüm, tek seferlik ödül',()=>{
  let cash=100000;
  const g={meta:{},x:{spend(v){if(cash<v)return false;cash-=v;return true},add_money(v){cash+=v}},save(){}};
  const load=()=>campaign(g,{log(){},rep(){}},()=>{});
@@ -73,5 +73,5 @@ test('yedi üs, devam eden kayıt, 12 bölüm, tek seferlik ödül',()=>{
   op.tick(100);assert.equal(op.s.stage,i+1);assert.equal(cash,balance+op.s.records[0].bonus)
  }
  const balance=cash;op.act('begin',0);op.tick(100);assert.equal(cash,balance);
- assert.equal(op.s.threat,0);assert.equal(op.s.records.length,12)
+ assert.equal(op.s.threat,0);assert.equal(op.s.records.length,100);assert.ok(op.s.ending)
 });

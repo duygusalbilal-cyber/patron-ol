@@ -1,6 +1,7 @@
 import {sohbet} from './sohbet.js';
 import {lines} from './metin.js';
-Object.assign(lines,sohbet);
+import {voices} from './ses50.js';
+Object.assign(lines,sohbet,voices);
 let game, player, timer, turn={},last=0;
 export function stopVoice(){
   clearTimeout(timer);
