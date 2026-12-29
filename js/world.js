@@ -339,13 +339,16 @@ export class World {
   }
   #moveCars(dt) {
     const cs = this.cars;
+    this.rush=Math.abs((this.dayT+.25)%1-.23)<.07||Math.abs((this.dayT+.25)%1-.7)<.07;
     for (const a of cs) {
       const p=this.driver;
       const range=p?Math.hypot(a.x-p.x,a.z-p.z):999;
       a.occluded=range<1.25||(range<3.4&&((a.x-p.x)*p.dx+(a.z-p.z)*p.dz)<0&&Math.abs((a.x-p.x)*p.dz-(a.z-p.z)*p.dx)<.82);
-      let lim = a.max * (1 - (this.congestion || 0) / 180);
+      let lim = a.max * (this.rush?.62:1) * (1 - (this.congestion || 0) / 180);
       for (const o of cs) { if (o === a) continue; const ex = o.x - a.x, ez = o.z - a.z; if (Math.abs(ex) > 4.5 || Math.abs(ez) > 4.5) continue; const f = ex * a.dx + ez * a.dz, l = Math.abs(ex * a.dz - ez * a.dx); const gap = f - (a.L + o.L) / 2; if (f > 0 && gap < 1.1 && l < .55 && o.dx * a.dx + o.dz * a.dz > .5) lim = Math.min(lim, gap < .35 ? 0 : o.v * .9); }
-      if(a.block||(range<3.3&&range>1.3&&(p.x-a.x)*a.dx+(p.z-a.z)*a.dz>0))lim=0; a.v += clamp(lim - a.v, -7 * dt, 2.5 * dt); a.s += a.v * dt; this.#loop(a.c, a.r, a.s, 5.62, 1.1, a);
+      if(this.signalRed&&Math.abs(a.z)<1.4&&Math.abs(a.x-6.3)<2.4&&(6.3-a.x)*a.dx>1.35)lim=0;
+      if(!this.signalRed&&Math.abs(a.x-6.3)<1.4&&Math.abs(a.z)<2.4&&-a.z*a.dz>1.35)lim=0;
+      if(this.roadClosed&&Math.abs(a.z)<1&&a.x>4&&a.x<7||a.block||(range<3.3&&range>1.3&&(p.x-a.x)*a.dx+(p.z-a.z)*a.dz>0))lim=0; a.v += clamp(lim - a.v, -7 * dt, 2.5 * dt); a.s += a.v * dt; this.#loop(a.c, a.r, a.s, 5.62, 1.1, a);
     }
     cs.forEach((a, i) => {
       Q.setFromAxisAngle(UP, Math.atan2(a.dx, a.dz)); M.compose(V.set(a.x, a.occluded?-50:.012, a.z), Q, S1.setScalar(1)); for (const m of this.carMesh[a.k]) m.setMatrixAt(a.i, M);
@@ -374,7 +377,7 @@ export class World {
         const shop=this.lotObj[i%6].group.position;
         const shopping=t>.47&&t<.68&&this.lotObj[i%6].kind!=='arsa';
         const tx=shopping?shop.x:t<.22||t>.69?home:work;
-        const tz=shopping?shop.z+5.1:t<.22||t>.69?36.6:1.05;
+        const tz=i<6&&t>.24&&t<.61?-20.1:shopping?shop.z+5.1:t<.22||t>.69?36.6:1.05;
         w.px??=home;w.pz??=36.6;
         const lane=6.3+Math.round((w.px-6.3)/12.6)*12.6;
         const step=1.12*dt, horizontal=Math.abs(w.pz-tz)<.01;
@@ -395,7 +398,8 @@ export class World {
          o.z=[3.65,-3,-9,10,16][i-24];
          o.dx=.3*Math.sign(w.v);o.dz=Math.sign(w.v);
        }
-       const sg = Math.sign(w.v); Q.setFromAxisAngle(UP, Math.atan2(o.dx * sg, o.dz * sg)); this.crowd.set(i, M.compose(V.set(o.x, .1, o.z), Q, S1.setScalar(w.k)), this.walking&&i>=24&&i<29?0:Math.abs(w.s)*13+w.p);
+       if(i>=30&&i<36&&this.rush){o.x=4.96;o.z=2.1+(i-30)*.37;o.dx=1;o.dz=0}
+       const sg = Math.sign(w.v); Q.setFromAxisAngle(UP, Math.atan2(o.dx * sg, o.dz * sg)); this.crowd.set(i, M.compose(V.set(o.x, .1, o.z), Q, S1.setScalar(w.k*(i<6?.76:1))), this.walking&&i>=24&&i<29?0:Math.abs(w.s)*13+w.p);
       this.pBlob.setMatrixAt(i, M.compose(V.set(o.x, .125, o.z), Q, S1.set(.34, 1, .3)));
     }); this.crowd.done(); this.pBlob.instanceMatrix.needsUpdate = true;
   }

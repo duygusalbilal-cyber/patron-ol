@@ -65,12 +65,12 @@ export function company(g,notify=()=>{},speak=()=>{},rng=Math.random){
  const investment=i=>Math.ceil(industries[i][4]*s.price*1.7**s.branches[i].lv);
  const working=()=>s.team.filter(p=>p.rest<s.day);
  const strike=()=>!!s.team.length&&(s.late>=2||sum(s.team.map(p=>p.mood))/s.team.length<27);
- const output=i=>Math.max(1,Math.floor((s.branches[i].lv+1)*(1+sum(working().map(p=>p.skill*p.mood*(110-p.tired)/1e6))*(s.conflict ? .72 : 1))));
- const running=()=>s.late<3&&!strike();
+ const output=i=>Math.min(12,g.meta?.ulke?.sat||0)+Math.max(1,Math.floor((s.branches[i].lv+1)*(1+sum(working().map(p=>p.skill*p.mood*(110-p.tired)/1e6))*(s.conflict ? .72 : 1))));
+ const running=()=>s.late<3&&!strike()&&!g.meta?.ulke?.active.some(a=>!a.drill&&a.k==='power');
  const bills=()=>({
   wages:sum(s.team.map(p=>p.salary)),
   bills:round(sum(s.branches.map((b,i)=>b.lv*industries[i][4]*.007))*s.price),
-  tax:round(s.sold*.1),debt:s.loan?.payment||0
+  tax:round(s.sold*(g.meta?.ulke?.tax??10)/100),debt:s.loan?.payment||0
  });
  const costs=()=>sum(Object.values(bills()));
  const fulfill=()=>[
@@ -100,7 +100,7 @@ export function company(g,notify=()=>{},speak=()=>{},rng=Math.random){
   log('ledger','Kira ve iştirak '+tl(revenue)+' • Maaş '+tl(due.wages)+' • Fatura '+tl(due.bills)+' • Vergi '+tl(due.tax)+' • Taksit '+tl(due.debt)+' • Açık '+tl(s.arrears));
   if(s.loan&&!--s.loan.left)s.loan=null;
   s.sold=0;
-  if(!was&&!blocked)s.branches.forEach((b,i)=>{if(b.lv){b.stock=Math.min(100*b.lv,b.stock+output(i));b.made+=output(i)}});
+  if(!was&&!blocked&&running())s.branches.forEach((b,i)=>{if(b.lv){b.stock=Math.min(100*b.lv,b.stock+output(i));b.made+=output(i)}});
   s.day++;prices();
   if(s.arrears){rep(-8);push('messages',s.late>=3?'İflas! Yeni üretim durdu. Bankadan yapılandır.':'Gecikmiş ödeme '+tl(s.arrears),'borc')}
   for(const p of s.team){
@@ -167,13 +167,13 @@ export function company(g,notify=()=>{},speak=()=>{},rng=Math.random){
     if(!b?.stock)return 'Stok yok.';
     const n=b.stock*value(i);s.sold+=n;earn(n);b.stock=0;t='Satış +'+tl(n);voice='cash';break}
    case 'transfer':if(!s.branches[7].lv||s.stars>=5||!pay(15000*(s.stars+1)))return poor;s.stars++;voice='gol';t='Transfer tamam. Bilet geliri arttı.';break;
-   case 'merge':if(!rivals[i]||s.bought.includes(i)||!pay(rivals[i][1]))return poor;
+   case 'merge':if(!rivals[i]||s.bought.includes(i)||!pay(rivals[i][1]*(g.meta?.ulke?.failed===i?.6:1)))return poor;
     s.bought.push(i);rep(6);t=rivals[i][0]+' artık grubunda.';log('news',t);voice='rakip';break;
    case 'own':if(v!==0||!pay(estate(i)))return poor;s.items[i]=1;t=goods[i][0]+' satın alındı.';voice=i<=3?'arazi':'win';break;
    case 'resell':if(!v||i>3)return 'Mülk yok.';s.items[i]=0;move(Math.floor(estate(i)*.85));t='Tapu devredildi.';break;
    case 'hire':
     if(p||!names[i]||!pay(100+50*i))return poor;
-    s.team.push({id:i,skill:35+i*6,mood:80,loyal:65,tired:0,salary:20+i*5,rest:0,raised:s.day});t=names[i]+' ekibe katıldı.';voice='hire';break;
+    s.team.push({id:i,skill:35+i*6,mood:80,loyal:65,tired:0,salary:Math.max(g.meta?.ulke?.wage||20,20+i*5),rest:0,raised:s.day});t=names[i]+' ekibe katıldı.';voice='hire';break;
    case 'fire':if(!p||!pay(p.salary*2))return poor;s.team=s.team.filter(w=>w!==p);if(s.team.length<2)s.conflict=false;rep(-5);post('Bir arkadaşımız daha işten çıkarıldı.');t='Kıdem ödendi.';break;
    case 'bonus':if(!p||!pay(p.salary))return poor;p.mood=clamp(p.mood+24);p.loyal=clamp(p.loyal+30);p.warn=0;voice='prim';t='Prim ödendi.';break;
    case 'raise':if(!p)return '';p.salary=Math.ceil(p.salary*1.2);respond(p,true);p.warn=0;p.raised=s.day;voice='prim';t='Maaş arttı.';break;
@@ -195,4 +195,3 @@ export function company(g,notify=()=>{},speak=()=>{},rng=Math.random){
   tick(dt){if(document.hidden)return;s.time+=dt;if(s.time>=90){s.time-=90;closeDay();return true}}
  };
 }
-

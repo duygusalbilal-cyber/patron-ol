@@ -1,5 +1,6 @@
+import {speak} from './replik.js?v=50';
 import {factory,models,jobs,upgrades,policies,cases} from './uretim.js';
-import {campaign,chapters,districts,plans} from './harekat.js';
+import {campaign,chapters,districts,plans} from './harekat.js?v=50';
 import {outposts} from './usler.js';
 import {capital} from './kulliye.js';
 export function aviation(g,C,w,toast,B,D,h,tip,show,sky){
@@ -23,13 +24,15 @@ export function aviation(g,C,w,toast,B,D,h,tip,show,sky){
   const n=op.stage,chapter=chapters[n],q=op.active;
   const menu='<div class="airnav">'+rows(['Dosyalar','Harekât','Üsler','Arşiv'],(t,i)=>b('sub',t,i,i===sub))+'</div>';
   if(sub===0)return menu;
-  const status=D('MİT • '+n+'/'+chapters.length+' harekât','Kurgusal senaryo · PKK tehdidi %'+op.threat+' · Sivil destek '+op.aid+' · Yorgunluk %'+Math.ceil(op.fatigue),b('rest','Nöbet değiştir ₺90',0,!!q||!op.fatigue));
-  const base=i=>D(districts[i],['Üs kurulmadı','Dağ üssü','Gözetleme kulesi','Sağlık birimi'][op.bases[i]]+' · '+op.bases[i]+'/3',(ops.cost(i)?b('base',(op.bases[i]?'Geliştir':'Kur')+' ₺'+ops.cost(i),i):'')+(op.bases[i]?b('summit','Üssü gör',i):''));
+  const rank=['Aday','Görevli','Uzman','Şef','Koordinatör','Başkan'][Math.floor(n/20)];
+  const status=D('MİT • '+n+'/'+chapters.length+' harekât',rank+' • '+Math.floor(n/10)+' madalya · PKK tehdidi %'+op.threat+' · Sivil destek '+op.aid+' · Yorgunluk %'+Math.ceil(op.fatigue),b('rest','Nöbet değiştir ₺90',0,!!q||!op.fatigue));
+  const base=i=>D(districts[i],['Üs kurulmadı','Dağ üssü','Gözetleme kulesi','Sağlık birimi'][op.bases[i]]+' · '+op.bases[i]+'/3 · Güven %'+Math.min(100,op.bases[i]*25+Math.floor(n/4)),(ops.cost(i)?b('base',(op.bases[i]?'Geliştir':'Kur')+' ₺'+ops.cost(i),i):'')+(op.bases[i]?b('summit','Üssü gör',i):''));
   if(sub===2)return menu+status+D('Yedi bölge','Dağ sırasındaki her üs bir bölgeyi temsil eder. Her seviye ortak hazırlığı yükseltir.')+rows(districts,(_,i)=>base(i));
   if(sub===3)return menu+status+(op.records.length?rows(op.records,r=>D(chapters[r.n][0]+' · '+plans[r.i][0],chapters[r.n][4]+' +₺'+r.bonus+' · Destek +'+r.grade)):D('Henüz tamamlanan görev yok.'));
-  if(!chapter)return menu+status+D('🏅 Dayanışma madalyası','Tüm görevleri tamamladın.',b('sub','Sonuçları gör',3));
+  if(!chapter)return menu+status+D('🏅 Dayanışma madalyası','Tüm görevleri tamamladın. '+(op.ending||''),b('sub','Sonuçları gör',3));
   const [title,area,i,goal]=chapter;
-  const lead=menu+status+D(title+' • '+area,goal);
+  const radar='<div class="radar50"><i></i><span>'+districts[i]+'<br>'+Math.max(0,Math.min(100,op.bases[i]*25+Math.floor(n/4)))+'% güven</span></div>';
+  const lead=menu+status+radar+D(title+' • '+area,goal,b('brief','🔊 Brifing')+b('supply','Destek ₺110',0,op.supply));
   if(q)return lead+D(plans[q.i][0],'<progress max="'+q.seconds+'" value="'+(q.seconds-q.left)+'"></progress> '+Math.ceil(q.left)+' sn · +₺'+q.bonus);
   return lead+base(i)+rows(plans,([label],j)=>{
    const v=ops.preview(j);
@@ -57,6 +60,14 @@ export function aviation(g,C,w,toast,B,D,h,tip,show,sky){
   }
  }
  function click(a,i){
+  if(a==='brief'){
+   const chapter=chapters[op.stage];
+   if(g.meta.sound&&!['off','text'].includes(g.meta.speech)&&window.speechSynthesis?.getVoices().some(v=>v.lang.toLowerCase().startsWith('tr'))){
+    speechSynthesis.cancel();const msg=new SpeechSynthesisUtterance(chapter[0]+'. '+chapter[1]+'. '+chapter[3]);msg.lang='tr-TR';speechSynthesis.speak(msg)
+   }else speak('vnext14',true,true);
+   return
+  }
+  if(a==='supply'){tip(ops.act(a,i));return}
   if(a==='sub'){sub=i;return true}
   if(a==='summit'){
    if(!posts?.visit(i))return tip('Bu ilde bu zirve görünmüyor.');

@@ -37,6 +37,7 @@ export function climate(w,g,C,toast){
    ridge.update(0,true,k==='tipi');ridge.visit();toast('Kar yükseklerde • Merkez '+profile().t+' °C')
   }
   if(natural){
+   w.natural?.(k);
    const loss=Math.floor(Math.min(g.S[1]*.025,Math.max(40,g.x.rps()*3))/(1+(g.meta.kor?.[k]||0)));
    if(loss&&['sel','quake','tipi','hail'].includes(k)){if(g.meta.air40?.insured>0){g.meta.air40.insured--;C.log('ledger','Afet fonu onarımı karşıladı')}else{g.x.spend(loss);C.log('ledger',events[k]+' onarımı ₺'+loss)}}
    C.log('news','Meteoroloji • '+events[k]);toast(events[k]+' başladı')
