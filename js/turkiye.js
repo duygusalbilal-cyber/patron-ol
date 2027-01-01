@@ -80,9 +80,9 @@ export class AfetSahne {
   }
   oynat(k) {
     const w = this.w; if (k === 'simsek') { w.storm = 40; w.flash = 1; this.#simsek(); } else if (k === 'dalga') { this.dT = 40; w.storm = 25; } else if (k === 'hortum') { this.hT = 26; w.storm = 26; } else if (k === 'kasirga') { this.dT = 50; this.hT = 26; w.storm = 50; }
-    else if (k === 'yangin') { if (this.il !== w.regionIndex) this.#tepe(); this.yT = 75; this.sT = -1; this.guc = 1; this.bak(); }
+    else if (k === 'yangin') { if (this.il !== w.regionIndex) this.#tepe(); this.yT = 75; this.sT = -1; this.guc = 1; }
   }
-  sondur() { if (this.yT <= 0) this.oynat('yangin'); this.sT = 0; this.yT = Math.max(this.yT, 20); }
+  sondur() { if (this.yT <= 0) this.oynat('yangin'); this.sT = 0; this.yT = Math.max(this.yT, 20); this.bak(); }
   update(dt) {
     const w = this.w, t = w.time, o = this.o; if (this.il !== w.regionIndex && w.cityReady) this.#tepe(); if (w.flash === 1) this.#simsek(); this.cT -= dt; this.bolt.visible = this.cT > 0 && Math.sin(this.cT * 90) > -.5;
     const hd = this.dT > 0 ? 1 : w.storm > 0 ? .35 : 0; this.dT -= dt; this.dalga += (hd - this.dalga) * Math.min(1, dt * .5); U.uDalga.value = this.dalga;

@@ -1,5 +1,5 @@
 import {country,cars,prices,crops,seasons,phases,risks} from './ulke.js';
-import {IL81} from './turkiye.js?v=52';
+import {IL81} from './turkiye.js?v=53';
 import {forecast} from './bolge.js';
 import {speak,stopVoice} from './replik.js?v=50';
 import {voices} from './ses50.js';

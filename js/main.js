@@ -11,8 +11,8 @@ import { play, unlock, setSound } from './sound.js?v=35';
 import * as H from './holding.mjs';
 import {atlas} from './atlas.mjs';
 let holdingPage=0;
-import { kur, IL81 } from './turkiye.js?v=52';
-import { imar, rakipler } from './imar.js?v=52';
+import { kur, IL81 } from './turkiye.js?v=53';
+import { imar, rakipler } from './imar.js?v=53';
 
 const $ = id => document.getElementById(id), el = (h) => { const t = document.createElement('template'); t.innerHTML = h.trim(); return t.content.firstChild; };
 const today = (d = 0) => new Date(Date.now() - d * 864e5).toLocaleDateString('en-CA');
@@ -396,7 +396,7 @@ addEventListener('pagehide', () => g?.save());
     if(e.code==='Space'&&(!e.target.closest('button')||e.target===document.activeElement&&!e.target.matches(':focus-visible'))){e.preventDefault();work()}
   });
   try {
-    const { World } = await import('./world.js?v=52'); const w = new World($('view'), LOTS, k => { $('loadB').style.width = k * 100 + '%'; }); await w.load(); world = w; w.mode = g.meta.sky; w.setTheme(g.meta.tema); w.handlers.thunder = () => play('thunder');
+    const { World } = await import('./world.js?v=53'); const w = new World($('view'), LOTS, k => { $('loadB').style.width = k * 100 + '%'; }); await w.load(); world = w; w.mode = g.meta.sky; w.setTheme(g.meta.tema); w.handlers.thunder = () => play('thunder');
     w.handlers.lot = pick; w.handlers.balloon = gift; w.handlers.empty = () => open(null); w.handlers.cine = () => ACT.cine(); w.handlers.uhFail = () => { g.meta.gfx = 'ultra'; g.save(); toast('Ultra High bu cihaza ağır geldi; Ultra HD ile devam.'); };
     if (!g.meta.uh) { g.meta.uh = 1; if (g.meta.gfx === 'ultra') g.meta.gfx = 'uhigh'; } // en üst ayarı seçmiş olan yeni en üst ayara geçer
     if (g.meta.gfx) w.setQuality(g.meta.gfx); syncCity(false); w.update(.016);

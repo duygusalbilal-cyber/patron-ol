@@ -9,7 +9,7 @@ import { makeShip, FLEET, makeCar, PAINT, Crowd } from './vehicles.js?v=31';
 import { mergeGeometries } from './vendor-utils.js?v=31';
 import { U, UH_FN, lampLit, loadTextures, detailMaterial, Forest, Grass, makeSky, makeSea, Clouds, Billows, Gulls } from './nature.js?v=35';
 import { jet, Planes, Weather, TEMA } from './hava.js?v=40';
-import { AfetSahne } from './turkiye.js?v=52';
+import { AfetSahne } from './turkiye.js?v=53';
 
 // Gölge: 16 okuma yerine 4 okumalı yumuşak kenar (4096 haritada aynı görünür, ekran kartını çok rahatlatır)
 { const c = T.ShaderChunk, s = c.shadowmap_pars_fragment, a = s.indexOf('#elif defined( SHADOWMAP_TYPE_PCF_SOFT )', s.indexOf('float getShadow(')), z = s.indexOf('#elif defined( SHADOWMAP_TYPE_VSM )', a); if (a > 0 && z > a) c.shadowmap_pars_fragment = s.slice(0, a) + `#elif defined( SHADOWMAP_TYPE_PCF_SOFT )
@@ -507,7 +507,7 @@ export class World {
   #input() {
     const el = this.canvas, pt = new Map(); let moved = 0, last = 0, start = 0; const A = new T.Vector3(), B = new T.Vector3();
     const two = () => { const [a, b] = [...pt.values()]; return { d: Math.hypot(a.x - b.x, a.y - b.y), a: Math.atan2(b.y - a.y, b.x - a.x), y: (a.y + b.y) / 2 }; }; let g = null;
-    el.addEventListener('pointerdown', e => { try { el.setPointerCapture(e.pointerId); } catch {} pt.set(e.pointerId, { x: e.offsetX, y: e.offsetY }); if (pt.size === 1) { moved = 0; start = e.timeStamp; this.cam.vx = this.cam.vz = 0; } else { moved = 99; g = two(); } this.drag = true; last = e.timeStamp; this.gez = e.button > 0; });
+    el.addEventListener('pointerdown', e => { try { el.setPointerCapture(e.pointerId); } catch {} pt.set(e.pointerId, { x: e.offsetX, y: e.offsetY }); if (pt.size === 1) { moved = 0; start = e.timeStamp; this.cam.vx = this.cam.vz = 0; } else { moved = 99; g = two(); } this.drag = true; last = e.timeStamp; this.sag = e.button > 0; this.gez = this.sag || !!this.boya && !this.boyanir?.(e.offsetX, e.offsetY); });
     el.addEventListener('pointermove', e => {
       const p = pt.get(e.pointerId); if (!p) return; const c = this.cam;
       if (pt.size === 1 && this.boya && !this.gez) { this.boya(e.offsetX, e.offsetY); p.x = e.offsetX; p.y = e.offsetY; return; }
@@ -522,7 +522,7 @@ export class World {
     for (const n of ['gesturestart', 'gesturechange']) addEventListener(n, e => e.preventDefault(), { passive: false });
   }
   #tap(px, py) {
-    if (this.cine) return this.handlers.cine(); if (this.boya) return this.gez || this.boya(px, py, true);
+    if (this.cine) return this.handlers.cine(); if (this.boya) return this.sag || this.boya(px, py, true);
     const ray = new T.Raycaster(); ray.setFromCamera(new T.Vector2(px / this.w * 2 - 1, 1 - py / this.h * 2), this.camera);
     if(this.airTap?.(ray)||this.rakipTap?.(ray))return;
     if (this.balloon?.visible && ray.ray.intersectsSphere(new T.Sphere(V.copy(this.balloon.position).add(V2.set(0, 3.5, 0)), 4))) return this.handlers.balloon();
