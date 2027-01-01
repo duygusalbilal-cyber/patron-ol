@@ -1,7 +1,7 @@
 // Oyun akışı: motor (C++) ↔ şehir (three.js) ↔ arayüz
 import {phone} from './telefon.js?v=51';
 let sim, IM, RV;
-import {cast,setupVoice,speak,stopVoice} from './replik.js?v=50';
+import {cast,setupVoice,speak,stopVoice} from './replik.js?v=54';
 import { deniz, icon } from './deniz.js?v=39';
 import { loadEngine } from './engine.js?v=35';
 import { BIZ, LOTS, LOT_IS, LOT_UNI, LOT_CAMI, NB, ORDER, BASE, RES, MISSIONS, fmt, tl, dur, tierOf } from './data.js?v=31';
