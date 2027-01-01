@@ -1,9 +1,9 @@
 import {country,cars,prices,crops,seasons,phases,risks} from './ulke.js';
-import {IL81} from './turkiye.js?v=40';
+import {IL81} from './turkiye.js?v=52';
 import {forecast} from './bolge.js';
 import {speak,stopVoice} from './replik.js?v=50';
 import {voices} from './ses50.js';
-import {cityLife} from './sahne50.js';
+import {cityLife} from './sahne50.js?v=52';
 export const apps50={tv:'📺 PatronTV',city:'🏙️ Kent',garage:'🚗 Otomobil',family:'🏡 Ailem',state:'🏛️ Devlet',farm:'🌾 Çiftlik',space:'🚀 Uzay',rescue:'🚨 Afet',trade:'📦 Ticaret',food:'🍲 Yemek',calendar:'📅 Takvim'};
 export function phone50(g,C,w,h,B,D,show,tip,walk,sky,air){
  const game=country(g,C,w),{s,press,poll,loc,fuelPrice,province,clamp}=game,c=C.s;

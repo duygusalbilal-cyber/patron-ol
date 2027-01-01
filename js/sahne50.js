@@ -2,6 +2,7 @@ import * as T from 'three';
 import {Builder} from './build.js?v=31';
 import {localities} from './ulke.js';
 import {Crowd} from './vehicles.js?v=31';
+import {simge,simgeEk} from './simge.js?v=52';
 import {speak} from './replik.js?v=50';
 export function cityLife(w,g,C,s){
  const model=(fn,parent=w.scene,x=0,y=0,z=0)=>{
@@ -10,7 +11,7 @@ export function cityLife(w,g,C,s){
  const group=(x,z)=>{const a=new T.Group();w.scene.add(a);a.position.set(x,0,z);return a};
  const green=0x36704a,rust=0xc85832,cream=0xffe4b2,ink=0x293947,yellow=0xf7b63b;
  const farm=group(-54,23),room=group(-54,0),launch=group(-54,-22),town=group(-54,46);
- const places={farm,room,launch,town};
+ const places={farm,room,launch,town};w.simgeYer=town.position;
  const base=(p,col)=>model(b=>b.slab(24,18,.7,col,0,-.7,0,1),p);
  base(farm,0x879b41);base(launch,0x405265);base(town,0x91ad68);
  model(b=>{
@@ -62,13 +63,14 @@ export function cityLife(w,g,C,s){
   for(const x of [-54,-82,82,110,-110])for(const z of [23,0,-23,46,69,92,-46])spots.push([x,z]);
   for(const area of [farm,room,launch,town]){
    const spot=spots.find(([x,z])=>[-12,0,12].every(d=>[-9,0,9].every(e=>w.onLand(x+d,z+e)))&&
-     !(x>0&&Math.abs(z+13)<32&&x<90)&&z>-40&&occupied.every(p=>Math.abs(p.x-x)>23||Math.abs(p.z-z)>19));
+     !(x>50&&z>-5&&z<95)&&!(x>0&&Math.abs(z+13)<32&&x<90)&&z>-40&&occupied.every(p=>Math.abs(p.x-x)>23||Math.abs(p.z-z)>19));
    if(spot)area.position.set(spot[0],0,spot[1]);
    occupied.push(area.position)
   }
   const style=localities[i][0];
   mark=model(b=>{
-   if(/köprü/i.test(style)||i===0){
+   simgeEk(b,i);
+   if(simge(b,i,style)){}else if(/köprü/i.test(style)||i===0){
     b.box(20,.08,9,0x308a9e,0,0,0).box(22,.47,3,cream,0,2,0);
     for(let j=-4;j<=4;j++)b.box(.5,2,3,0xb9936e,j*2.3,0,0);
     if(i!==0)for(const d of [-1,1]){

@@ -1,6 +1,6 @@
 // Oyun akışı: motor (C++) ↔ şehir (three.js) ↔ arayüz
 import {phone} from './telefon.js?v=51';
-let sim;
+let sim, IM, RV;
 import {cast,setupVoice,speak,stopVoice} from './replik.js?v=50';
 import { deniz, icon } from './deniz.js?v=39';
 import { loadEngine } from './engine.js?v=35';
@@ -11,7 +11,8 @@ import { play, unlock, setSound } from './sound.js?v=35';
 import * as H from './holding.mjs';
 import {atlas} from './atlas.mjs';
 let holdingPage=0;
-import { kur, IL81 } from './turkiye.js?v=40';
+import { kur, IL81 } from './turkiye.js?v=52';
+import { imar, rakipler } from './imar.js?v=52';
 
 const $ = id => document.getElementById(id), el = (h) => { const t = document.createElement('template'); t.innerHTML = h.trim(); return t.content.firstChild; };
 const today = (d = 0) => new Date(Date.now() - d * 864e5).toLocaleDateString('en-CA');
@@ -222,6 +223,7 @@ const V = {
       <button class="btn wide" data-a="holdingPage" data-i="0">🗺️ ${regionName()} · Harita ve Holding</button>
       <div class="card"><div class="opt" style="flex-wrap:wrap"><span>Konuşmalar</span>${seg('speech',g.meta.speech||'on',[['on','Sesli'],['text','Altyazı'],['off','Kapalı']])}</div></div>${cast()}<div class="card"><div class="stats" style="margin-top:0"><div><small>Toplam seviye</small><b>${g.totalLv()}</b></div><div><small>Bu şehirde</small><b>${tl(g.S[2])}</b></div><div><small>Yıldız</small><b>⭐ ${fmt(g.S[6])}</b></div></div>
       <h3>Yeni şehre yatırım yap</h3><p>${s ? `Şehri devret, ${fmt(s)} yıldız kazan. İşletmeler, müdürler ve araştırmalar sıfırlanır; her yıldız geliri kalıcı olarak %5 artırır.` : `Bu şehirde ${tl(1e11)} kazanınca açılır. Her yıldız geliri kalıcı olarak %5 artırır.`}</p><button class="btn wide gold" data-a="prestige" ${s ? '' : 'disabled'}>${s ? `Devret: +${fmt(s)} ⭐` : 'Henüz hazır değil'}</button></div>
+      <div class="card"><h3>🏗️ Yeni mahalle kur</h3><p>Yolunu çiz, konut, ticaret ve sanayi bölgelerini yerleştir. Nüfus arttıkça vergi gelirin büyür.</p><button class="btn wide gold" data-a="imar">Mahalleyi aç</button></div>
       ${TR.sehir()}<div class="card"><h3>🕌 Cami ve ezan</h3><p>Beş vakit ezanı kendi makamında dinle, şehrinin vakitlerini gör.</p><button class="btn wide" data-a="cami">Camiye git</button></div>
       <div class="card"><h3>Şehir teması</h3><div class="tema">${[['oto', '🔄', 'Mevsimler'], ['yaz', '🌳', 'Yaz'], ['bahar', '🌸', 'Bahar'], ['sonbahar', '🍁', 'Sonbahar'], ['kis', '❄️', 'Kış'], ['neon', '🌃', 'Neon']].map(([k, e, t]) => `<button data-a="tema" data-m="${k}" class="${(g.meta.tema || 'oto') === k ? 'on' : ''}"><i>${e}</i>${t}</button>`).join('')}</div></div>
       <div class="card"><h3>Kaydını yedekle</h3><p>Oyun yalnızca bu cihazda saklanır. Telefon değiştirmeden ya da tarayıcıyı temizlemeden önce yedek al.</p><div class="two"><button class="btn" data-a="yedek">Yedek al</button><button class="btn dark" data-a="yukle">Yedeği yükle</button></div></div>
@@ -263,7 +265,7 @@ const ACT = {
   prim: d => ihUpdate(ih.claim(g,+d.i===1)),
   ihCancel: () => modal('<h2>İhaleden çekil?</h2><p>Başarı serin sıfırlanır.</p>',
     [['Çekil',()=>ihUpdate(ih.cancel(g))],['Devam et',null,'dark']]),
-  ...TR.ACT,
+  ...TR.ACT, imar: () => IM?.ac(),
   speech:d=>{stopVoice();g.meta.speech=d.m;g.save();draw(true)},
   listen:d=>{
     if(!g.meta.sound||g.meta.speech==='off')return toast('Önce sesi ve konuşmaları aç.');
@@ -370,7 +372,7 @@ function frame(t) {
       toast(h.missed?'Kredi taksiti gecikti · Holding → Finans':h.staff?'Grev başladı · Holding → Üretim':'Holding iflas etti · Finans bölümünü kontrol et',true);
     }
     g.save();
-  } ihUpdate(ih.advance(g,dt)); evTick(dt); rkTick(dt); ezanTick(dt); TR.tick(dt);sim?.tick(dt); slow += dt; saveT += dt; const s = slow > .15;
+  } ihUpdate(ih.advance(g,dt)); evTick(dt); rkTick(dt); ezanTick(dt); TR.tick(dt);sim?.tick(dt);IM?.tick(dt);RV?.tick(dt); slow += dt; saveT += dt; const s = slow > .15;
   if (world) { giftAt -= dt; if (giftAt < 0 && g.totalLv() > 3) { world.startBalloon(); giftAt = 170; } world.update(dt); drawTags(s); }
   if (s) { slow = 0; hud(); if (!held && $('modal').hidden) draw(); }
   if (saveT > 5) { saveT = 0; g.save(); }
@@ -394,13 +396,13 @@ addEventListener('pagehide', () => g?.save());
     if(e.code==='Space'&&(!e.target.closest('button')||e.target===document.activeElement&&!e.target.matches(':focus-visible'))){e.preventDefault();work()}
   });
   try {
-    const { World } = await import('./world.js?v=51'); const w = new World($('view'), LOTS, k => { $('loadB').style.width = k * 100 + '%'; }); await w.load(); world = w; w.mode = g.meta.sky; w.setTheme(g.meta.tema); w.handlers.thunder = () => play('thunder');
+    const { World } = await import('./world.js?v=52'); const w = new World($('view'), LOTS, k => { $('loadB').style.width = k * 100 + '%'; }); await w.load(); world = w; w.mode = g.meta.sky; w.setTheme(g.meta.tema); w.handlers.thunder = () => play('thunder');
     w.handlers.lot = pick; w.handlers.balloon = gift; w.handlers.empty = () => open(null); w.handlers.cine = () => ACT.cine(); w.handlers.uhFail = () => { g.meta.gfx = 'ultra'; g.save(); toast('Ultra High bu cihaza ağır geldi; Ultra HD ile devam.'); };
     if (!g.meta.uh) { g.meta.uh = 1; if (g.meta.gfx === 'ultra') g.meta.gfx = 'uhigh'; } // en üst ayarı seçmiş olan yeni en üst ayara geçer
     if (g.meta.gfx) w.setQuality(g.meta.gfx); syncCity(false); w.update(.016);
   } catch (e) { console.error(e); world = null; $('tags').hidden = true; toast('3B şehir bu cihazda açılamadı; oyunu listeden oynayabilirsin.'); }
   mapUpdate();
-  sim=phone(g,world,toast,open,ACT);evWas = g.S[13] > 0; window.__game = { sim,g, world, syncCity, open, pick, evShow, evOpen, ezanOku, ezanKapat, evApi, olaySec, ACT }; // tarayıcı sınamaları için
+  sim=phone(g,world,toast,open,ACT); if (world) { const o = { w: world, g, x, base, toast, play, modal, open }; IM = imar(o); RV = rakipler(o); } evWas = g.S[13] > 0; window.__game = { IM,RV,mapUpdate,sim,g, world, syncCity, open, pick, evShow, evOpen, ezanOku, ezanKapat, evApi, olaySec, ACT }; // tarayıcı sınamaları için
   $('load').classList.add('off'); setTimeout(() => $('load').remove(), 600); requestAnimationFrame(frame); hud();
   if (!world) open('biz'); if (g.migrated) toast('Eski kaydın yeni oyuna taşındı', true); welcome(g.away);
 })();

@@ -1,13 +1,13 @@
 import {district,offers} from './mahalle.mjs';
 import {events,seasons,climate} from './iklim.js?v=50';
 import {tl,LOTS} from './data.js?v=31';
-import {IL81} from './turkiye.js?v=40';
+import {IL81} from './turkiye.js?v=52';
 import {company,industries,goods,exchange,chapters,rivals,names,traits} from './sirket.js?v=50';
 import {speak} from './replik.js?v=50';
 import {sohbet} from './sohbet.js';
 import {street} from './sokak.js?v=51';
 import {aviation} from './havacilik.js?v=50';
-import {apps50,phone50} from './telefon50.js';
+import {apps50,phone50} from './telefon50.js?v=52';
 const apps={district:"🏙️ Mahalle",...apps50,air:'✈️ Havacılık',story:'🏆 Hikâye',sector:'🏗️ Sektörler',staff:'👥 Kariyer',messages:'💬 Mesajlar',bank:'🏦 PatronBank',market:'📈 Borsa',merge:'🤝 Birleşme',estate:'🏡 Emlak',life:'⌚ Yaşam',profile:'👔 Karakter',map:'🗺️ Navigasyon',camera:'📷 Kamera',feed:'❤️ AnkaGram',news:'📰 Haberler',voice:'🎙️ Sesler',travel:'🚘 Gezinti',weather:'🌦️ Meteoroloji'};
 const $=x=>document.getElementById(x),esc=v=>String(v).replace(/[<>&"']/g,'');
 const B=(a,t,i=0,off=false)=>'<button data-c="'+a+'" data-i="'+i+'" '+(off?'disabled':'')+'>'+t+'</button>';

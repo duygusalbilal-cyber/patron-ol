@@ -9,7 +9,7 @@ import { makeShip, FLEET, makeCar, PAINT, Crowd } from './vehicles.js?v=31';
 import { mergeGeometries } from './vendor-utils.js?v=31';
 import { U, UH_FN, lampLit, loadTextures, detailMaterial, Forest, Grass, makeSky, makeSea, Clouds, Billows, Gulls } from './nature.js?v=35';
 import { jet, Planes, Weather, TEMA } from './hava.js?v=40';
-import { AfetSahne } from './turkiye.js?v=40';
+import { AfetSahne } from './turkiye.js?v=52';
 
 // Gölge: 16 okuma yerine 4 okumalı yumuşak kenar (4096 haritada aynı görünür, ekran kartını çok rahatlatır)
 { const c = T.ShaderChunk, s = c.shadowmap_pars_fragment, a = s.indexOf('#elif defined( SHADOWMAP_TYPE_PCF_SOFT )', s.indexOf('float getShadow(')), z = s.indexOf('#elif defined( SHADOWMAP_TYPE_VSM )', a); if (a > 0 && z > a) c.shadowmap_pars_fragment = s.slice(0, a) + `#elif defined( SHADOWMAP_TYPE_PCF_SOFT )
@@ -28,6 +28,9 @@ const RING = [
   [0, 1, 'kule', 30], [0, 2, 'kule', 0], [0, 3, 'kule', 100], [0, 4, 'kule', 45], [0, 5, 'ev'],
   [4, 1, 'ev'], [4, 3, 'ev'], [4, 4, 'ev'], [1, 5, 'ev'], [2, 5, 'park'], [3, 5, 'ev'], [4, 5, 'lunapark'],
 ];
+
+const karis = (a, s) => { a = [...a]; s = (s * 7919 + 11) % 2147483647; for (let k = a.length - 1; k > 0; k--) { s = s * 16807 % 2147483647; const j = s % (k + 1); [a[k], a[j]] = [a[j], a[k]]; } return a; };
+const dizi = i => { if (!i) return RING; const on = RING.filter(q => q[2] !== 'kule'), ar = RING.filter(q => q[2] === 'kule'), kn = karis(on.map(q => q[2]), i * 91 + 7), es = karis(ar.map(q => q[3]), i * 57 + 3); return [...ar.map((q, k) => [q[0], q[1], 'kule', es[k]]), ...on.map((q, k) => [q[0], q[1], kn[k]])]; };
 
 export class World {
   constructor(canvas, lots, onProgress = () => {}) {
@@ -59,7 +62,7 @@ export class World {
     this.#sea(); this.#city(); this.progress((n + 5) / (n + 7)); await step();
     this.#traffic(); this.#people(); this.#effects(); this.progress((n + 6) / (n + 7)); await step();
     this.lots.forEach((l, i) => { const g = this.lotObj[i].group; g.position.set(l.x ?? bx(l.c), .1, l.z ?? bz(l.r)); this.scene.add(g); });
-    this.forest.rebuild(); this.shadowDirty = true; this.progress(1);
+    this.cityReady = true; this.plan(this.regionIndex || 0); this.forest.rebuild(); this.shadowDirty = true; this.progress(1);
   }
 
   #lights() {
@@ -167,45 +170,12 @@ export class World {
     // sahil
     const HW = W / 2 + 4.6, HD = D / 2 + 4.6;
     for (let i = 0; i < 118; i++) { const k = i / 118 * 4, s = Math.floor(k), u = (k - s - .5) * 2, x = s === 0 ? u * HW * .93 : s === 1 ? HW : s === 2 ? -u * HW * .93 : -HW, z = s === 0 ? HD : s === 1 ? -u * HD * .93 : s === 2 ? -HD : u * HD * .93; if (i % 5 === 2) palm(b, x, z, 1.05 + b.rnd() * .3, -.1); else if (i % 5 === 4) b.bush(x, -.1, z, 1.7, [0xff6f91, 0xffd23f, 0xffffff][i % 3]); else b.tree(x + b.rnd() - .5, -.1, z + b.rnd() - .5, 1.05 + b.rnd() * .6, [0, 1, 0, 4, 3, 1, 4, 0, 2][i % 9]); }
-    for (let i = 0; i < 9; i++) { const x = -HW + 9 + i * 6.4, z = HD + 5.6; for (const [q, zz] of [[0, 0], [2.1, 1.3], [-1.9, 1.5]]) { const cl = [[0xc23b32, 0xf4efe4], [0x2b6a94, 0xf4efe4], [0xd99a2b, 0xf4efe4], [0xf4efe4, 0xf4efe4]][(i + (q > 0) + (q < 0) * 2) % 4]; b.parasol(x + q, -.48, z + zz, .62, cl[0], cl[1], .8).lounger(x + q + .42, -.48, z + zz + .1, .2).lounger(x + q - .42, -.48, z + zz + .15, -.15); if ((i + q) % 2) b.box(.24, .008, .5, [0x3d84a8, 0xd97b52, 0xe7d9a8][i % 3], x + q + .95, -.475, z + zz + .5, .5); } }
     // liman rıhtımı ve havaalanı dolgusu (satın alınmadan önce boş beton)
     b.slab(16, 26, 3, 0xb9bfc4, 53, -2.95, -13, .5).slab(64, 18, 3, 0xb9bfc4, 0, -2.95, 68, .5).slab(5.4, 13, 2.6, 0xb9bfc4, 28, -2.62, 54, .3).slab(6, 5, 2.6, 0xb9bfc4, 43.6, -2.62, -13, .3).slab(3.6, 12.6, .05, 0x565c66, 28, -.02, 54, .2).slab(6, 3.4, .05, 0x565c66, 43.6, -.02, -13, .2);
     for (let i = 0; i < 12; i++) b.torus(.32, .13, 0x22282d, 61.1, -.7, -24.6 + i * 2.1, 0); for (let i = 0; i < 14; i++) for (const s of [-1, 1]) b.ball(.5 + b.rnd() * .5, [0x8d8b84, 0x77756f, 0xa19c90][i % 3], -31 + i * 4.7 + b.rnd(), -1.2, 68 + s * 9.2, .7, 1);
-    this.towers = [];
-    const tint = [[0xf6d6a8, 0xc46a4a], [0xbfe0e6, 0x6b8fa3], [0xf4b8a4, 0x9c4f43], [0xd7e8b6, 0x8a7a5a], [0xf7efd9, 0xb0704e], [0xcbbfe8, 0x7a6ba0]];
-    let hs = 0;
-    for (const [c, r, kind, at] of RING) {
-      const x = bx(c), z = bz(r); b.at(x, .1, z);
-      if (kind === 'ev') {
-        b.slab(9.4, 9.4, .06, 0x8fc863, 0, 0, 0, .9); b.at(0, 0, 0);
-        for (const [dx, dz] of [[-2.35, -2.35], [2.35, -2.35], [-2.35, 2.15], [2.35, 2.15]]) home(b, x + dx, z + dz, hs++ * 5 + c);
-        b.at(x, .1, z).tree(0, .05, 4, .8).tree(4.1, .05, 0, .75, 1).tree(-4.1, .05, 0, .8, 3).tree(0, .05, 0, .9, 2).bush(4, .05, 4, 1, 0xffd23f).bush(-4, .05, 4.1, 1, 0xff6f91);
-      } else if (kind === 'park') {
-        b.slab(9.4, 9.4, .06, 0x7fc455, 0, 0, 0, .9).box(1.1, .02, 9.2, 0xe8d6b0, 0, .06, 0).box(9.2, .02, 1.1, 0xe8d6b0, 0, .06, 0).cyl(1.9, 1.9, .03, 0xe8d6b0, 0, .06, 0, 28).cyl(1.25, 1.35, .35, 0xf2ede2, 0, .06, 0, 24).cyl(1.1, 1.1, .04, 0x5bc8e8, 0, .39, 0, 24).cyl(.14, .22, 1, 0xf2ede2, 0, .3, 0).cyl(.55, .2, .16, 0xf2ede2, 0, 1.2, 0, 16);
-        for (let i = 0; i < 11; i++) { const a = i * 2.4, q = 2.7 + b.rnd() * 1.6, tx = clamp(Math.cos(a) * q * 1.2, -4.1, 4.1), tz = clamp(Math.sin(a) * q * 1.2, -4.1, 4.1); if (Math.abs(tx) > .9 && Math.abs(tz) > .9) b.tree(tx, .05, tz, .85 + b.rnd() * .4, i % 5); }
-        for (const [dx, dz] of [[1.8, 2.6], [-2.6, 1.1], [2.6, -1.1]]) b.box(1.1, .08, .36, 0x9a6a42, dx, .36, dz).box(1.1, .3, .06, 0x9a6a42, dx, .44, dz - .18).box(.08, .3, .3, 0x444444, dx - .4, .06, dz).box(.08, .3, .3, 0x444444, dx + .4, .06, dz);
-      } else if (kind === 'lunapark') {
-        b.slab(9.4, 9.4, .06, 0xf0d9b5, 0, 0, 0, .9); for (let i = 0; i < 4; i++) { const cx = -3.4 + i * 2.1; b.box(1.1, .5, .8, 0x7a5a3c, cx, .06, 3.3).box(1.14, .04, .84, 0xd9cdb8, cx, .56, 3.3).box(1, .8, .06, 0x5f4731, cx, .06, 2.92); for (const s of [-.5, .5]) b.box(.03, 1.1, .03, 0xe8e6df, cx + s, .06, 3.68); b.awning(1.2, [0xb3352c, 0x2b6a94, 0xc98a24, 0x3f7a4d][i], 0xf4efe4, cx, 1.2, 2.95, 'z', .85); }
-        b.tree(4, .05, -4, .9, 3).tree(-4, .05, -4, .9, 3);
-        const f = new Builder(9), cc = [0xe63946, 0xffb020, 0x2d8bba, 0x35a35c, 0xff6f91, 0x7b2ff7]; f.surf = 7; f.torus(3.7, .05, 0xf2f4f5, 0, 0, .3).torus(3.7, .05, 0xf2f4f5, 0, 0, -.3).torus(3.3, .03, 0xf2f4f5, 0, 0, .3).torus(3.3, .03, 0xf2f4f5, 0, 0, -.3).pipe(.16, .9, 0xdfe4e7, 0, 0, 0, 'z', 16);
-        for (let i = 0; i < 12; i++) { const a = i * Math.PI / 6; for (const zz of [-.3, .3]) f.put(new T.BoxGeometry(1, 1, 1), 0xe6eaec, Math.cos(a) * 1.85, Math.sin(a) * 1.85, zz, 3.7, .03, .03, 0, 0, a); f.pipe(.02, .6, 0xe6eaec, Math.cos(a) * 3.7, Math.sin(a) * 3.7, 0, 'z', 6).ball(.3, [0xf2f4f5, 0x9fb6c4][i % 2], Math.cos(a) * 3.7, Math.sin(a) * 3.7, 0, .95, 2).put(new T.CylinderGeometry(.305, .305, .22, 18), 0x22343f, Math.cos(a) * 3.7, Math.sin(a) * 3.7 + .04, 0, 1, 1, 1, 0, 0, 0, 0).glow(.035, 0xffe2a0, Math.cos(a) * 3.76, Math.sin(a) * 3.76, .34).glow(.03, 0xffe2a0, Math.cos(a) * 2.2, Math.sin(a) * 2.2, .34); }
-        this.wheel = this.#mesh(f.finish()); this.wheel.position.set(x - .3, 4.6, z - 1); this.wheel.rotation.y = .5; this.scene.add(this.wheel);
-        for (const s of [-1, 1]) b.put(new T.BoxGeometry(1, 1, 1), 0xe6eaec, -.3 + s * 1.15 - Math.sin(.5) * 0, 2.3, -1, .16, 4.8, .16, .5, 0, s * .46);
-      } else {
-        b.slab(9.4, 9.4, .06, 0x9acb6b, 0, 0, 0, .9).slab(7, 7, .08, 0xdad5c8, 0, 0, 0, .8); for (const [tx, tz, k] of [[4, 4, 0], [-4, 4, 1], [4, -3.9, 0], [4, 1, 4], [.4, 4.1, 3]]) b.tree(tx, .05, tz, .85, k);
-        const f = new Builder(c * 7 + r * 3 + 2), pal = [[0xe7ddc9, 0xffffff, 0x5f93b4], [0x31506b, 0xdfe8ef, 0x59a5d0], [0xc97b5a, 0xfff0d8, 0x6f9db5], [0xd9e2e8, 0x3d5a73, 0x4f8fb8], [0xf3cf9b, 0xffffff, 0x6aa4bd]], p = pal[(c * 2 + r) % 5], q = pal[(c + r * 2 + 1) % 5];
-        const fl = 11 + (c * 5 + r * 3) % 8, f2 = 6 + (c + r) % 4;
-        f.box(5, 1.3, 5, 0x55606c, -1, .1, -1).mass(4.4, fl * .95, 4.4, -1, 1.4, -1, { wall: p[0], trim: p[1], glass: p[2], floors: fl, cols: 4, colsD: 4, band: fl % 2 === 0, sill: false }).box(4.7, .3, 4.7, p[1], -1, 1.4 + fl * .95, -1).roofKit(4.6, 4.6, 1.7 + fl * .95, -1, -1, { c: p[1] }).cyl(.015, .03, 2.4, 0xdddddd, -1.6, 1.8 + fl * .95, -2).glow(.04, 0xff3b30, -1.6, 4.2 + fl * .95, -2); if (fl % 3 !== 1) for (let k = 2; k < fl; k++) f.balcony(.95, -1 + (k % 2 ? 1.1 : -1.1), 1.4 + k * .95, 1.2, 'z', { glass: fl % 2, c: p[1] });
-        f.mass(2.6, f2 * .95, 2.8, 2.4, .1, 1.6, { wall: q[0], trim: q[1], glass: q[2], floors: f2, cols: 2, colsD: 2, sill: false }).roofKit(2.8, 3, .1 + f2 * .95, 2.4, 1.6, { c: q[1], solar: false });
-        const g = this.#mesh(f.finish()); g.position.set(x, .1, z); g.visible = false; this.scene.add(g); this.towers.push({ g, at, anim: 1 });
-      }
-      b.at(0, 0, 0);
-    }
-    const city = b.finishChunks(); this.forest.fixed.push(...city.plants); for (const c of city.chunks) { const g = this.#mesh(c); if (c.ground) for (const m of g.children) m.renderOrder = 2; this.scene.add(g); }
+    const city = b.finishChunks(); this.forest.fixed.push(...city.plants.filter(q => !(q.x > 33 && Math.abs(q.z - 25.2) < 3))); for (const c of city.chunks) { const g = this.#mesh(c); if (c.ground) for (const m of g.children) m.renderOrder = 2; this.scene.add(g); }
     // çim alanları: yeşil kuşak, parklar, bahçeler
-    const ar = [], bw = 5.1; ar.push([0, D / 2 + 3.9, W + 10, bw, null, 7], [0, -D / 2 - 3.9, W + 10, bw, null, 4], [W / 2 + 3.9, 0, bw, D + 2.6, null, 7], [-W / 2 - 3.9, 0, bw, D + 2.6, null, 4]);
-    for (const [c, r2, kind] of RING) if (kind !== 'lunapark') ar.push([bx(c), bz(r2), 9, 9, kind === 'park' ? (u, v) => Math.abs(u) < .65 || Math.abs(v) < .65 || u * u + v * v < 3.8 : kind === 'kule' ? (u, v) => Math.abs(u) < 3.6 && Math.abs(v) < 3.6 : (u, v) => Math.abs(Math.abs(u) - 2.3) < 1.7 && Math.abs(Math.abs(v) - 2.2) < 1.7, kind === 'park' ? 13 : 9]);
-    this.grass = new Grass(this.scene, ar); this.grass.mesh.position.y = .15;
+
     // patron heykeli
     if (this.models.suit) { const s = new Builder(3); this.#bake(s, this.models.suit, { pose: true, h: 2.5, color: 0xf0b63a }); this.statue = new T.Mesh(s.finish().solid, new T.MeshStandardMaterial({ color: 0xf5bd45, metalness: .75, roughness: .28, envMapIntensity: 2 })); this.statue.castShadow = true; }
     // gece ışık havuzları
@@ -251,7 +221,8 @@ export class World {
         }
       }
       const mesh=this.#mesh(b.finish());
-      mesh.position.set((x-r.x)*80/r.radius,0,(y-r.y)*80/r.radius);
+      const X=(x-r.x)*80/r.radius,Z=(y-r.y)*80/r.radius;
+      mesh.position.set(X>36&&Z>2&&Z<86?128:X,0,Z); // yeni mahalle alanını boş bırak
       this.scene.add(mesh);
       this.sites[i]={key,mesh};
     });
@@ -292,6 +263,7 @@ export class World {
       this.yacht={x,z};break outer;
     }
     this.dockVisibility();
+    if (this.cityReady) this.plan(i);
   }
 
   onLand(x,z){
@@ -304,6 +276,56 @@ export class World {
     return true;
   }
   dockVisibility(){if(this.docked)this.docked.visible=this.fitsSea(64.1,-12.5,0,1,16,3)}
+  /** Her ilin planı farklıdır: işletmelerin sırası, gökdelenler, parklar ve evler yer değiştirir */
+  plan(i) {
+    if (this.planIl === i) return; this.planIl = i;
+    for (let r = 1; r <= 4; r++) { const p = i ? karis([1, 2, 3], i * 31 + r * 17) : [1, 2, 3]; for (const l of this.lots) if (!l.sea && l.r === r && l.id !== 'cami') { l.c0 ??= l.c; l.c = p[l.c0 - 1]; } }
+    this.lots.forEach((l, j) => { if (l.sea) return; const o = this.lotObj[j], k = o.kind, t = o.tier; o.group.position.set(bx(l.c), .1, bz(l.r)); if (k) { o.kind = ''; this.setLot(j, k, t); } });
+    this.#ring(i); if (this.uh?.on) { this.uh.disable(); this.uh.enable(); this.resize(); }
+  }
+  #ring(i) {
+    for (const o of this.ringObj || []) { this.scene.remove(o); o.traverse(m => m.geometry?.dispose()); } this.ringObj = []; if (this.grass) { this.scene.remove(this.grass.mesh); this.grass.mesh.geometry.dispose(); }
+    const W = COLS * PITCH + 2.6, D = ROWS * PITCH + 2.6, b = new Builder(5 + i * 13), koy = o => { this.scene.add(o); this.ringObj.push(o); };
+    this.towers = [];
+    const tint = [[0xf6d6a8, 0xc46a4a], [0xbfe0e6, 0x6b8fa3], [0xf4b8a4, 0x9c4f43], [0xd7e8b6, 0x8a7a5a], [0xf7efd9, 0xb0704e], [0xcbbfe8, 0x7a6ba0]];
+    let hs = 0;
+    for (const [c, r, kind, at] of dizi(i)) {
+      const x = bx(c), z = bz(r); b.at(x, .1, z);
+      if (kind === 'ev') {
+        b.slab(9.4, 9.4, .06, 0x8fc863, 0, 0, 0, .9); b.at(0, 0, 0);
+        for (const [dx, dz] of [[-2.35, -2.35], [2.35, -2.35], [-2.35, 2.15], [2.35, 2.15]]) home(b, x + dx, z + dz, hs++ * 5 + c);
+        b.at(x, .1, z).tree(0, .05, 4, .8).tree(4.1, .05, 0, .75, 1).tree(-4.1, .05, 0, .8, 3).tree(0, .05, 0, .9, 2).bush(4, .05, 4, 1, 0xffd23f).bush(-4, .05, 4.1, 1, 0xff6f91);
+      } else if (kind === 'park') {
+        b.slab(9.4, 9.4, .06, 0x7fc455, 0, 0, 0, .9).box(1.1, .02, 9.2, 0xe8d6b0, 0, .06, 0).box(9.2, .02, 1.1, 0xe8d6b0, 0, .06, 0).cyl(1.9, 1.9, .03, 0xe8d6b0, 0, .06, 0, 28).cyl(1.25, 1.35, .35, 0xf2ede2, 0, .06, 0, 24).cyl(1.1, 1.1, .04, 0x5bc8e8, 0, .39, 0, 24).cyl(.14, .22, 1, 0xf2ede2, 0, .3, 0).cyl(.55, .2, .16, 0xf2ede2, 0, 1.2, 0, 16);
+        for (let i = 0; i < 11; i++) { const a = i * 2.4, q = 2.7 + b.rnd() * 1.6, tx = clamp(Math.cos(a) * q * 1.2, -4.1, 4.1), tz = clamp(Math.sin(a) * q * 1.2, -4.1, 4.1); if (Math.abs(tx) > .9 && Math.abs(tz) > .9) b.tree(tx, .05, tz, .85 + b.rnd() * .4, i % 5); }
+        for (const [dx, dz] of [[1.8, 2.6], [-2.6, 1.1], [2.6, -1.1]]) b.box(1.1, .08, .36, 0x9a6a42, dx, .36, dz).box(1.1, .3, .06, 0x9a6a42, dx, .44, dz - .18).box(.08, .3, .3, 0x444444, dx - .4, .06, dz).box(.08, .3, .3, 0x444444, dx + .4, .06, dz);
+      } else if (kind === 'lunapark') {
+        b.slab(9.4, 9.4, .06, 0xf0d9b5, 0, 0, 0, .9); for (let i = 0; i < 4; i++) { const cx = -3.4 + i * 2.1; b.box(1.1, .5, .8, 0x7a5a3c, cx, .06, 3.3).box(1.14, .04, .84, 0xd9cdb8, cx, .56, 3.3).box(1, .8, .06, 0x5f4731, cx, .06, 2.92); for (const s of [-.5, .5]) b.box(.03, 1.1, .03, 0xe8e6df, cx + s, .06, 3.68); b.awning(1.2, [0xb3352c, 0x2b6a94, 0xc98a24, 0x3f7a4d][i], 0xf4efe4, cx, 1.2, 2.95, 'z', .85); }
+        b.tree(4, .05, -4, .9, 3).tree(-4, .05, -4, .9, 3);
+        const f = new Builder(9), cc = [0xe63946, 0xffb020, 0x2d8bba, 0x35a35c, 0xff6f91, 0x7b2ff7]; f.surf = 7; f.torus(3.7, .05, 0xf2f4f5, 0, 0, .3).torus(3.7, .05, 0xf2f4f5, 0, 0, -.3).torus(3.3, .03, 0xf2f4f5, 0, 0, .3).torus(3.3, .03, 0xf2f4f5, 0, 0, -.3).pipe(.16, .9, 0xdfe4e7, 0, 0, 0, 'z', 16);
+        for (let i = 0; i < 12; i++) { const a = i * Math.PI / 6; for (const zz of [-.3, .3]) f.put(new T.BoxGeometry(1, 1, 1), 0xe6eaec, Math.cos(a) * 1.85, Math.sin(a) * 1.85, zz, 3.7, .03, .03, 0, 0, a); f.pipe(.02, .6, 0xe6eaec, Math.cos(a) * 3.7, Math.sin(a) * 3.7, 0, 'z', 6).ball(.3, [0xf2f4f5, 0x9fb6c4][i % 2], Math.cos(a) * 3.7, Math.sin(a) * 3.7, 0, .95, 2).put(new T.CylinderGeometry(.305, .305, .22, 18), 0x22343f, Math.cos(a) * 3.7, Math.sin(a) * 3.7 + .04, 0, 1, 1, 1, 0, 0, 0, 0).glow(.035, 0xffe2a0, Math.cos(a) * 3.76, Math.sin(a) * 3.76, .34).glow(.03, 0xffe2a0, Math.cos(a) * 2.2, Math.sin(a) * 2.2, .34); }
+        this.wheel = this.#mesh(f.finish()); this.wheel.position.set(x - .3, 4.6, z - 1); this.wheel.rotation.y = .5; koy(this.wheel);
+        for (const s of [-1, 1]) b.put(new T.BoxGeometry(1, 1, 1), 0xe6eaec, -.3 + s * 1.15 - Math.sin(.5) * 0, 2.3, -1, .16, 4.8, .16, .5, 0, s * .46);
+      } else {
+        b.slab(9.4, 9.4, .06, 0x9acb6b, 0, 0, 0, .9).slab(7, 7, .08, 0xdad5c8, 0, 0, 0, .8); for (const [tx, tz, k] of [[4, 4, 0], [-4, 4, 1], [4, -3.9, 0], [4, 1, 4], [.4, 4.1, 3]]) b.tree(tx, .05, tz, .85, k);
+        const f = new Builder(c * 7 + r * 3 + 2), pal = [[0xe7ddc9, 0xffffff, 0x5f93b4], [0x31506b, 0xdfe8ef, 0x59a5d0], [0xc97b5a, 0xfff0d8, 0x6f9db5], [0xd9e2e8, 0x3d5a73, 0x4f8fb8], [0xf3cf9b, 0xffffff, 0x6aa4bd]], p = pal[(c * 2 + r + i) % 5], q = pal[(c + r * 2 + 1 + i * 2) % 5];
+        const fl = (i && (i * 7) % 3 === 0 ? 8 : 11) + (c * 5 + r * 3 + i * 2) % 8, f2 = 6 + (c + r) % 4;
+        f.box(5, 1.3, 5, 0x55606c, -1, .1, -1).mass(4.4, fl * .95, 4.4, -1, 1.4, -1, { wall: p[0], trim: p[1], glass: p[2], floors: fl, cols: 4, colsD: 4, band: fl % 2 === 0, sill: false }).box(4.7, .3, 4.7, p[1], -1, 1.4 + fl * .95, -1).roofKit(4.6, 4.6, 1.7 + fl * .95, -1, -1, { c: p[1] }).cyl(.015, .03, 2.4, 0xdddddd, -1.6, 1.8 + fl * .95, -2).glow(.04, 0xff3b30, -1.6, 4.2 + fl * .95, -2); if (fl % 3 !== 1) for (let k = 2; k < fl; k++) f.balcony(.95, -1 + (k % 2 ? 1.1 : -1.1), 1.4 + k * .95, 1.2, 'z', { glass: fl % 2, c: p[1] });
+        f.mass(2.6, f2 * .95, 2.8, 2.4, .1, 1.6, { wall: q[0], trim: q[1], glass: q[2], floors: f2, cols: 2, colsD: 2, sill: false }).roofKit(2.8, 3, .1 + f2 * .95, 2.4, 1.6, { c: q[1], solar: false });
+        const g = this.#mesh(f.finish()); g.position.set(x, .1, z); g.visible = false; koy(g); this.towers.push({ g, at, anim: 1 });
+      }
+      b.at(0, 0, 0);
+    }
+    const city = b.finishChunks(); this.forest.lots.set('ring', { l: city.plants, x: 0, y: 0, z: 0 }); for (const c of city.chunks) { const g = this.#mesh(c); if (c.ground) for (const m of g.children) m.renderOrder = 2; koy(g); }
+    const ar = [], bw = 5.1; ar.push([0, D / 2 + 3.9, W + 10, bw, null, 7], [0, -D / 2 - 3.9, W + 10, bw, null, 4], [W / 2 + 3.9, 0, bw, D + 2.6, (u, v) => Math.abs(v - 25.2) < 2.9, 7], [-W / 2 - 3.9, 0, bw, D + 2.6, null, 4]);
+    for (const [c, r2, kind] of dizi(i)) if (kind !== 'lunapark') ar.push([bx(c), bz(r2), 9, 9, kind === 'park' ? (u, v) => Math.abs(u) < .65 || Math.abs(v) < .65 || u * u + v * v < 3.8 : kind === 'kule' ? (u, v) => Math.abs(u) < 3.6 && Math.abs(v) < 3.6 : (u, v) => Math.abs(Math.abs(u) - 2.3) < 1.7 && Math.abs(Math.abs(v) - 2.2) < 1.7, kind === 'park' ? 13 : 9]);
+    this.grass = new Grass(this.scene, ar); this.grass.mesh.position.y = .15;
+    this.forestDirty = this.shadowDirty = true; if (this.gelisim) this.setDevelopment(this.gelisim, false);
+  }
+  yer(px, py) { return this.#ground(px, py, new T.Vector3()); }
+  /** Gölge haritası şehri ya da yeni mahalleyi kaplar */
+  golgeMerkez(x, z) { const t = this.sun.target.position; if (t.x === x && t.z === z) return; t.set(x, 0, z); this.sun.position.copy(U.uSun.value).multiplyScalar(82).add(t); this.sun.target.updateMatrixWorld(); this.sun.updateMatrixWorld(); this.shadowDirty = true; }
+
   #sea() {
     const W = COLS * PITCH + 24.6, D = ROWS * PITCH + 24.6;
     const sea = this.sea = makeSea(new T.Vector2(W / 2 - 15, D / 2 - 15)); sea.position.y = -1.15; this.scene.add(sea);
@@ -437,7 +459,7 @@ export class World {
     if (animate) { o.anim = 0; this.dust(i); }
     this.shadowDirty = true;
   }
-  setDevelopment(n, animate) { let grew = 0; for (const t of this.towers) if (!t.g.visible && n >= t.at) { t.g.visible = true; t.anim = animate ? 0 : 1; grew++; this.shadowDirty = true; } return grew; }
+  setDevelopment(n, animate) { this.gelisim = n; let grew = 0; for (const t of this.towers) if (!t.g.visible && n >= t.at) { t.g.visible = true; t.anim = animate ? 0 : 1; grew++; this.shadowDirty = true; } return grew; }
 
   // ---------- kamera ----------
   setQuality(q) {
@@ -464,7 +486,7 @@ export class World {
     c.tdist=clamp(c.tdist,27,this.siteView?165:245);
     const margin=clamp((c.tdist-35)*.06,0,10);
     if(this.siteView){
-      const r=10+margin;
+      const r=(this.anchor.r||10)+margin;
       c.tx=clamp(c.tx,this.anchor.x-r,this.anchor.x+r);
       c.tz=clamp(c.tz,this.anchor.z-r,this.anchor.z+r);
     }else{
@@ -485,9 +507,10 @@ export class World {
   #input() {
     const el = this.canvas, pt = new Map(); let moved = 0, last = 0, start = 0; const A = new T.Vector3(), B = new T.Vector3();
     const two = () => { const [a, b] = [...pt.values()]; return { d: Math.hypot(a.x - b.x, a.y - b.y), a: Math.atan2(b.y - a.y, b.x - a.x), y: (a.y + b.y) / 2 }; }; let g = null;
-    el.addEventListener('pointerdown', e => { try { el.setPointerCapture(e.pointerId); } catch {} pt.set(e.pointerId, { x: e.offsetX, y: e.offsetY }); if (pt.size === 1) { moved = 0; start = e.timeStamp; this.cam.vx = this.cam.vz = 0; } else { moved = 99; g = two(); } this.drag = true; last = e.timeStamp; });
+    el.addEventListener('pointerdown', e => { try { el.setPointerCapture(e.pointerId); } catch {} pt.set(e.pointerId, { x: e.offsetX, y: e.offsetY }); if (pt.size === 1) { moved = 0; start = e.timeStamp; this.cam.vx = this.cam.vz = 0; } else { moved = 99; g = two(); } this.drag = true; last = e.timeStamp; this.gez = e.button > 0; });
     el.addEventListener('pointermove', e => {
       const p = pt.get(e.pointerId); if (!p) return; const c = this.cam;
+      if (pt.size === 1 && this.boya && !this.gez) { this.boya(e.offsetX, e.offsetY); p.x = e.offsetX; p.y = e.offsetY; return; }
       if (pt.size === 1) { this.#ground(p.x, p.y, A); this.#ground(e.offsetX, e.offsetY, B); const dx = A.x - B.x, dz = A.z - B.z; moved += Math.hypot(e.offsetX - p.x, e.offsetY - p.y); if (moved > 7) { c.tx += dx; c.tz += dz;  const dt = Math.max(.008, (e.timeStamp - last) / 1000); c.vx = lerp(c.vx, clamp(dx / dt, -60, 60), .35); c.vz = lerp(c.vz, clamp(dz / dt, -60, 60), .35); } last = e.timeStamp; }
       p.x = e.offsetX; p.y = e.offsetY;
       if (pt.size === 2 && g) { const n = two(); c.tdist *= Math.max(20,g.d) / Math.max(20, n.d); let da = n.a - g.a; if (da > Math.PI) da -= 2 * Math.PI; if (da < -Math.PI) da += 2 * Math.PI; c.taz += da; c.ttilt += (n.y - g.y) * .0045; g = n; }
@@ -495,12 +518,13 @@ export class World {
     const up = e => { if (!pt.has(e.pointerId)) return; pt.delete(e.pointerId); g = null; if (!pt.size) { this.drag = false; if (e.timeStamp - last > 80) this.cam.vx = this.cam.vz = 0; if (e.type === 'pointerup' && moved < 9 && e.timeStamp - start < 600) this.#tap(e.offsetX, e.offsetY); } };
     el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
     el.addEventListener('wheel', e => { e.preventDefault(); if (e.shiftKey) this.cam.taz += e.deltaY * .001; else this.cam.tdist *= Math.exp(e.deltaY * .0012); }, { passive: false });
+    el.addEventListener('contextmenu', e => e.preventDefault());
     for (const n of ['gesturestart', 'gesturechange']) addEventListener(n, e => e.preventDefault(), { passive: false });
   }
   #tap(px, py) {
-    if (this.cine) return this.handlers.cine();
+    if (this.cine) return this.handlers.cine(); if (this.boya) return this.gez || this.boya(px, py, true);
     const ray = new T.Raycaster(); ray.setFromCamera(new T.Vector2(px / this.w * 2 - 1, 1 - py / this.h * 2), this.camera);
-    if(this.airTap?.(ray))return;
+    if(this.airTap?.(ray)||this.rakipTap?.(ray))return;
     if (this.balloon?.visible && ray.ray.intersectsSphere(new T.Sphere(V.copy(this.balloon.position).add(V2.set(0, 3.5, 0)), 4))) return this.handlers.balloon();
     let best = -1, bd = 1e9; this.lotObj.forEach((o, i) => { const p = o.group.position; const L = this.lots[i]; for (const [r, h] of L.sea ? [[1, 1.5]] : [[4.9, 1], [3.6, o.h]]) { const rx = (L.hw || 1) * r, rz = (L.hd || 1) * r, e = L.sea ? 1 : .85; const hit = ray.ray.intersectBox(new T.Box3(new T.Vector3(p.x - rx, 0, p.z - rz), new T.Vector3(p.x + rx * e, h, p.z + rz * e)), V); if (hit) { const d = hit.distanceTo(this.camera.position); if (d < bd) { bd = d; best = i; } } } });
     best >= 0 ? this.handlers.lot(best) : this.handlers.empty();

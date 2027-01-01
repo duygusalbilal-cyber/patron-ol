@@ -1,6 +1,6 @@
 import {forecast} from './bolge.js';
 import {hills} from './yuksek.js';
-import {IL81} from './turkiye.js?v=40';
+import {IL81} from './turkiye.js?v=52';
 import * as T from 'three';
 import {U} from './nature.js?v=35';
 export const seasons={oto:'Dört mevsim',bahar:'İlkbahar',yaz:'Yaz',sonbahar:'Sonbahar',kis:'Kış'};
